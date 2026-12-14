@@ -340,11 +340,11 @@
   <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs px-4 py-2.5 rounded-full shadow-lg z-50 hidden transition"></div>
 
   <script>
-    const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw9d-ZzUut8ljyt4bHGb5SsQaSwY2pJNtHYycjDU_NJLLQVdG3b_bDu3jXWp_4DJn-Rkw/exec';
-    const STORAGE_KEY = 'clinic_transactions_shared_v9';
-    const STAFF_KEY = 'clinic_staff_list_v9';
-    const DEFAULT_STAFF_KEY = 'clinic_default_staff_v9';
-    const URL_KEY = 'clinic_gas_url_v9';
+    const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyM4FOf0q4QXG2qmDocuHydorSNwGJfgXzX9S_NUBY-EUMAGBvXn1ufa53MlE8nhG3M4g/exec';
+    const STORAGE_KEY = 'clinic_transactions_shared_v11';
+    const STAFF_KEY = 'clinic_staff_list_v11';
+    const DEFAULT_STAFF_KEY = 'clinic_default_staff_v11';
+    const URL_KEY = 'clinic_gas_url_v11';
 
     const CATEGORIES = {
       'รายรับ': ['ค่าตรวจรักษา', 'ค่ายาและเวชภัณฑ์', 'ค่าทำหัตถการ/แผล', 'ค่าตรวจสุขภาพ/ใบรับรองแพทย์', 'รายรับอื่นๆ'],
@@ -526,7 +526,7 @@
         const img = new Image();
         img.onload = function() {
           const canvas = document.createElement('canvas');
-          const maxDim = 600;
+          const maxDim = 480;
           let w = img.width, h = img.height;
           if (w > maxDim || h > maxDim) {
             if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
@@ -535,7 +535,7 @@
           canvas.width = w;
           canvas.height = h;
           canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-          currentSlipBase64 = canvas.toDataURL('image/jpeg', 0.65);
+          currentSlipBase64 = canvas.toDataURL('image/jpeg', 0.55);
           document.getElementById('slipPreviewImg').src = currentSlipBase64;
           document.getElementById('slipPreviewWrap').classList.remove('hidden');
         };
@@ -592,7 +592,7 @@
         });
 
         showToast('บันทึกสำเร็จ กำลังดึงข้อมูลจากชีต...');
-        await new Promise(r => setTimeout(r, 2500));
+        await new Promise(r => setTimeout(r, 3000));
         await syncFromSheets(false);
       } catch (err) {
         showToast('ส่งข้อมูลไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ต');
