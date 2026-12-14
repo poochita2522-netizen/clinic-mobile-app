@@ -371,11 +371,11 @@
   <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs px-4 py-2.5 rounded-full shadow-lg z-50 hidden transition"></div>
 
   <script>
-    const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzxYoX-COwfm_e7SJ0bnCM_HReN6LrysLPL4qDmhC6Eg-W3rWCuzVeQNV1hRvbzF8U3cw/exec';
-    const STORAGE_KEY = 'clinic_transactions_shared_v3';
-    const STAFF_KEY = 'clinic_staff_list_v3';
-    const DEFAULT_STAFF_KEY = 'clinic_default_staff_v3';
-    const URL_KEY = 'clinic_gas_url_v3';
+    const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwdop1vo9Qf7ISfeCAMXgr4le-arJLL8iG1nR2L18F7xCZtqWslhE-cKxXGJp--O0QP8A/exec';
+    const STORAGE_KEY = 'clinic_transactions_shared_v4';
+    const STAFF_KEY = 'clinic_staff_list_v4';
+    const DEFAULT_STAFF_KEY = 'clinic_default_staff_v4';
+    const URL_KEY = 'clinic_gas_url_v4';
 
     const CATEGORIES = {
       'รายรับ': ['ค่าตรวจรักษา', 'ค่ายาและเวชภัณฑ์', 'ค่าทำหัตถการ/แผล', 'ค่าตรวจสุขภาพ/ใบรับรองแพทย์', 'รายรับอื่นๆ'],
@@ -422,7 +422,6 @@
         const res = await fetch(scriptUrl + '?action=list&_t=' + Date.now());
         const data = await res.json();
         if (data && data.status === 'success' && Array.isArray(data.transactions)) {
-          // Merge local slipBase64 if matching item exists locally
           const localByKey = new Map();
           transactions.forEach(item => {
             if (item.slipBase64) {
@@ -441,7 +440,6 @@
             };
           });
 
-          // Add any new staff names found in shared transactions
           let staffUpdated = false;
           transactions.forEach(t => {
             if (t.recordedBy && t.recordedBy !== '-' && !staffList.includes(t.recordedBy)) {
@@ -464,12 +462,12 @@
         }
       } catch (err) {
         setSyncState('error', 'แสดงข้อมูลล่าสุดในเครื่อง (ออฟไลน์/รอซิงก์)');
-        if (notify) showToast('ดึงข้อมูลจากชีตไม่สำเร็จ ตรวจสอบการ Deploy doGet');
+        if (notify) showToast('ดึงข้อมูลจากชีตไม่สำเร็จ ตรวจสอบสิทธิ์ Anyone ใน Apps Script');
       }
     }
 
     function extractSlipUrlFromNotes(notes) {
-      const match = notes.match(/https?:\/\/\S+/);
+      const match = String(notes || '').match(/https?:\/\/\S+/);
       return match ? match[0] : '';
     }
 
@@ -660,7 +658,7 @@
           body: JSON.stringify(payload)
         });
         showToast('บันทึกแล้ว กำลังซิงก์ข้อมูลกลาง...');
-        setTimeout(() => syncFromSheets(false), 1500);
+        setTimeout(() => syncFromSheets(false), 1800);
       } catch (err) {
         showToast('บันทึกในเครื่องแล้ว (ตรวจสอบการเชื่อมต่อเน็ต)');
       }
