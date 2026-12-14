@@ -827,4 +827,88 @@
         data: {
           labels: labels.length ? labels : ['ยังไม่มีข้อมูล'],
           datasets: [
-            { label: 'รายรับ', data: incomeData.length ? incomeData : [0], backgroundColor: '#10b981',
+            { label: 'รายรับ', data: incomeData.length ? incomeData : [0], backgroundColor: '#10b981', borderRadius: 6 },
+            { label: 'รายจ่าย', data: expenseData.length ? expenseData : [0], backgroundColor: '#f43f5e', borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { family: 'Prompt', size: 11 } } } },
+          scales: { y: { beginAtZero: true, ticks: { font: { size: 10 } } }, x: { ticks: { font: { size: 10 } } } }
+        }
+      });
+    }
+
+    function openSettingsModal() {
+      renderStaffOptions();
+      const modal = document.getElementById('settingsModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeSettingsModal() {
+      const modal = document.getElementById('settingsModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveScriptUrl() {
+      const val = document.getElementById('scriptUrlInput').value.trim();
+      if (val) {
+        scriptUrl = val;
+        localStorage.setItem(URL_KEY, scriptUrl);
+        showToast('บันทึกลิงก์ Web App แล้ว');
+        syncFromSheets(false);
+      }
+    }
+
+    function resetScriptUrl() {
+      scriptUrl = DEFAULT_SCRIPT_URL;
+      localStorage.setItem(URL_KEY, scriptUrl);
+      document.getElementById('scriptUrlInput').value = scriptUrl;
+      showToast('คืนค่าเริ่มต้นเรียบร้อย');
+      syncFromSheets(false);
+    }
+
+    function clearAllLocalData() {
+      if (!confirm('ล้างแคชในเครื่องนี้ แล้วดึงข้อมูลกลางใหม่จาก Google Sheets?')) return;
+      transactions = [];
+      localStorage.removeItem(STORAGE_KEY);
+      populateMonthFilter();
+      renderAll();
+      closeSettingsModal();
+      syncFromSheets(true);
+    }
+
+    function exportCSV() {
+      if (!transactions.length) {
+        showToast('ยังไม่มีข้อมูลสำหรับส่งออก');
+        return;
+      }
+      const headers = ['วันที่', 'เดือน', 'ประเภท', 'หมวดหมู่', 'รายละเอียด', 'ช่องทางชำระเงิน', 'จำนวนเงิน', 'ผู้บันทึก', 'หมายเหตุ'];
+      const rows = transactions.map(t => [
+        t.date,
+        (t.date || '').slice(0, 7),
+        t.type,
+        t.category,
+        `"${(t.description || '').replace(/"/g, '""')}"`,
+        t.paymentMethod,
+        t.amount,
+        `"${(t.recordedBy || '').replace(/"/g, '""')}"`,
+        `"${(t.notes || '').replace(/"/g, '""')}"`
+      ].join(','));
+      const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `clinic_transactions_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
