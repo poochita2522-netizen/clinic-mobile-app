@@ -318,4 +318,567 @@
       </div>
 
       <!-- Apps Script URL -->
-      <div class="bg-emerald-5
+      <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-3.5 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-emerald-800 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            Google Apps Script Web App
+          </span>
+          <button type="button" onclick="resetScriptUrl()" class="text-[11px] text-teal-700 underline">คืนค่าเริ่มต้น</button>
+        </div>
+        <input type="text" id="scriptUrlInput" onchange="saveScriptUrl()" class="w-full text-xs rounded-xl border border-emerald-200 bg-white px-3 py-2 text-slate-700" />
+        <p class="text-[11px] text-slate-500 leading-relaxed">
+          ดึงและส่งข้อมูลกลางผ่านชีต <b>บันทึกรายรับ-รายจ่าย (Transactions)</b> เพื่อให้ทุกเครื่องเห็นตรงกัน
+        </p>
+      </div>
+
+      <button type="button" onclick="syncFromSheets(true); closeSettingsModal();" class="flex items-center justify-center gap-2 w-full px-4 py-3 rounded-2xl bg-teal-800 hover:bg-teal-900 text-xs font-semibold text-white">
+        <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+        <span>ซิงก์ข้อมูลล่าสุดจาก Google Sheets ทันที</span>
+      </button>
+
+      <a href="https://docs.google.com/spreadsheets/d/1pMI1f34B5ELIuSHD1irL57qatx3wtZCZdFB746wIjhE/edit" target="_blank" class="flex items-center justify-between w-full px-4 py-3 rounded-2xl bg-slate-50 hover:bg-slate-100 text-xs font-medium text-slate-700 border border-slate-200">
+        <span class="flex items-center gap-2"><i data-lucide="external-link" class="w-4 h-4 text-teal-700"></i> เปิดไฟล์ Google Sheets คลินิก</span>
+        <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+      </a>
+
+      <button type="button" onclick="exportCSV()" class="flex items-center justify-between w-full px-4 py-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-xs font-medium text-emerald-800 border border-emerald-200">
+        <span class="flex items-center gap-2"><i data-lucide="download" class="w-4 h-4"></i> ดาวน์โหลดสำรองไฟล์ CSV</span>
+        <i data-lucide="arrow-down-to-line" class="w-4 h-4"></i>
+      </button>
+
+      <button type="button" onclick="clearAllLocalData()" class="flex items-center justify-center gap-2 w-full px-4 py-3 rounded-2xl bg-rose-50 hover:bg-rose-100 text-xs font-medium text-rose-700 border border-rose-200">
+        <i data-lucide="trash-2" class="w-4 h-4"></i>
+        <span>ล้างแคชในเครื่องนี้ แล้วดึงใหม่จาก Sheets</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Slip Viewer Modal -->
+  <div id="slipModal" onclick="this.classList.add('hidden'); this.classList.remove('flex');" class="fixed inset-0 bg-black/80 z-50 hidden items-center justify-center p-4">
+    <div class="max-w-sm w-full bg-white rounded-2xl p-3 space-y-2" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between px-1">
+        <span class="text-xs font-semibold text-slate-700">หลักฐานสลิปการโอน</span>
+        <button onclick="document.getElementById('slipModal').classList.add('hidden'); document.getElementById('slipModal').classList.remove('flex');" class="text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <img id="modalSlipImg" src="" alt="Slip" class="w-full rounded-xl max-h-[70vh] object-contain" />
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs px-4 py-2.5 rounded-full shadow-lg z-50 hidden transition"></div>
+
+  <script>
+    const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwvFX5AjDsZarQOaHM91gEI01flJMhOjUy55oxaxcn_g94NM63gD3-SyXvscOHUp16K9A/exec';
+    const STORAGE_KEY = 'clinic_transactions_shared_v5';
+    const STAFF_KEY = 'clinic_staff_list_v5';
+    const DEFAULT_STAFF_KEY = 'clinic_default_staff_v5';
+    const URL_KEY = 'clinic_gas_url_v5';
+
+    const CATEGORIES = {
+      'รายรับ': ['ค่าตรวจรักษา', 'ค่ายาและเวชภัณฑ์', 'ค่าทำหัตถการ/แผล', 'ค่าตรวจสุขภาพ/ใบรับรองแพทย์', 'รายรับอื่นๆ'],
+      'รายจ่าย': ['ต้นทุนยาและเวชภัณฑ์', 'เงินเดือน/ค่าตอบแทนแพทย์และพนักงาน', 'ค่าเช่าสถานที่/ค่าน้ำ-ค่าไฟ', 'อุปกรณ์การแพทย์/วัสดุสิ้นเปลือง', 'ค่าการตลาด/โฆษณา', 'รายจ่ายอื่นๆ']
+    };
+
+    const DEFAULT_STAFF = ['มายด์', 'บุ้งกี๋', 'ปูชิตา', 'แอดมินคลินิก'];
+
+    let transactions = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    let staffList = JSON.parse(localStorage.getItem(STAFF_KEY) || JSON.stringify(DEFAULT_STAFF));
+    let defaultStaff = localStorage.getItem(DEFAULT_STAFF_KEY) || staffList[0] || 'มายด์';
+    let scriptUrl = localStorage.getItem(URL_KEY) || DEFAULT_SCRIPT_URL;
+    let currentSlipBase64 = '';
+    let chartInstance = null;
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('hidden');
+      setTimeout(() => toast.classList.add('hidden'), 3200);
+    }
+
+    function setSyncState(state, text) {
+      const dot = document.getElementById('syncDot');
+      const label = document.getElementById('syncStatusText');
+      const icon = document.getElementById('syncIcon');
+      label.textContent = text;
+      if (state === 'syncing') {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-300 inline-block shrink-0';
+        if (icon) icon.classList.add('spinning');
+      } else if (state === 'error') {
+        dot.className = 'w-2 h-2 rounded-full bg-rose-400 inline-block shrink-0';
+        if (icon) icon.classList.remove('spinning');
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block shrink-0';
+        if (icon) icon.classList.remove('spinning');
+      }
+    }
+
+    async function syncFromSheets(notify = false) {
+      if (!scriptUrl) return;
+      setSyncState('syncing', 'กำลังดึงข้อมูลกลาง...');
+      try {
+        const res = await fetch(scriptUrl + '?action=list&_t=' + Date.now());
+        const data = await res.json();
+        if (data && data.status === 'success' && Array.isArray(data.transactions)) {
+          const localByKey = new Map();
+          transactions.forEach(item => {
+            if (item.slipBase64) {
+              const key = `${item.date}|${item.type}|${Number(item.amount)}|${item.description}`;
+              localByKey.set(key, item.slipBase64);
+            }
+          });
+
+          transactions = data.transactions.map(item => {
+            const key = `${item.date}|${item.type}|${Number(item.amount)}|${item.description}`;
+            const extractedSlip = item.slipUrl || extractSlipUrlFromNotes(item.notes || '');
+            return {
+              ...item,
+              slipUrl: extractedSlip,
+              slipBase64: item.slipBase64 || localByKey.get(key) || ''
+            };
+          });
+
+          let staffUpdated = false;
+          transactions.forEach(t => {
+            if (t.recordedBy && t.recordedBy !== '-' && !staffList.includes(t.recordedBy)) {
+              staffList.push(t.recordedBy);
+              staffUpdated = true;
+            }
+          });
+          if (staffUpdated) {
+            localStorage.setItem(STAFF_KEY, JSON.stringify(staffList));
+          }
+
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+          renderStaffOptions();
+          populateMonthFilter();
+          renderAll();
+          setSyncState('ok', 'ซิงก์ข้อมูลกลางแล้ว (' + transactions.length + ' รายการ)');
+          if (notify) showToast('อัปเดตข้อมูลล่าสุดจาก Google Sheets แล้ว');
+        } else {
+          throw new Error('Invalid response');
+        }
+      } catch (err) {
+        setSyncState('error', 'แสดงข้อมูลล่าสุดในเครื่อง (ออฟไลน์/รอซิงก์)');
+        if (notify) showToast('ดึงข้อมูลจากชีตไม่สำเร็จ ตรวจสอบสิทธิ์ Anyone ใน Apps Script');
+      }
+    }
+
+    function extractSlipUrlFromNotes(notes) {
+      const match = String(notes || '').match(/https?:\/\/\S+/);
+      return match ? match[0] : '';
+    }
+
+    function initApp() {
+      document.getElementById('txDate').value = new Date().toISOString().split('T')[0];
+      document.getElementById('scriptUrlInput').value = scriptUrl;
+      setFormType('รายรับ');
+      renderStaffOptions();
+      populateMonthFilter();
+      renderAll();
+      lucide.createIcons();
+      syncFromSheets(false);
+    }
+
+    function switchTab(tab) {
+      ['dashboard', 'add', 'history'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+      });
+      document.getElementById('nav-dashboard').className = tab === 'dashboard'
+        ? 'flex flex-col items-center justify-center text-teal-800 font-semibold text-xs gap-1'
+        : 'flex flex-col items-center justify-center text-slate-400 font-medium text-xs gap-1';
+      document.getElementById('nav-history').className = tab === 'history'
+        ? 'flex flex-col items-center justify-center text-teal-800 font-semibold text-xs gap-1'
+        : 'flex flex-col items-center justify-center text-slate-400 font-medium text-xs gap-1';
+      if (tab === 'add') {
+        renderStaffOptions();
+      } else if (tab === 'dashboard' || tab === 'history') {
+        syncFromSheets(false);
+      }
+      lucide.createIcons();
+    }
+
+    function setFormType(type) {
+      document.getElementById('txType').value = type;
+      const btnIn = document.getElementById('btnTypeIncome');
+      const btnEx = document.getElementById('btnTypeExpense');
+      if (type === 'รายรับ') {
+        btnIn.className = 'py-2.5 rounded-lg text-sm font-semibold bg-emerald-600 text-white shadow-sm transition';
+        btnEx.className = 'py-2.5 rounded-lg text-sm font-semibold text-slate-600 transition';
+      } else {
+        btnEx.className = 'py-2.5 rounded-lg text-sm font-semibold bg-rose-600 text-white shadow-sm transition';
+        btnIn.className = 'py-2.5 rounded-lg text-sm font-semibold text-slate-600 transition';
+      }
+      const catSelect = document.getElementById('txCategory');
+      catSelect.innerHTML = CATEGORIES[type].map(c => `<option value="${c}">${c}</option>`).join('');
+    }
+
+    function renderStaffOptions() {
+      const select = document.getElementById('txRecordedBy');
+      const opts = staffList.map(name => `<option value="${name}" ${name === defaultStaff ? 'selected' : ''}>${name}</option>`).join('');
+      select.innerHTML = opts + `<option value="__OTHER__">+ พิมพ์ชื่ออื่น...</option>`;
+      handleRecordedByChange();
+
+      const tags = document.getElementById('staffTags');
+      tags.innerHTML = staffList.map(name => `
+        <span class="inline-flex items-center gap-1 bg-white border border-slate-200 text-slate-700 text-xs px-2.5 py-1 rounded-full">
+          ${name}
+          ${staffList.length > 1 ? `<button type="button" onclick="removeStaffName('${name}')" class="text-rose-500 font-bold ml-1">&times;</button>` : ''}
+        </span>
+      `).join('');
+
+      const defSel = document.getElementById('defaultStaffSelect');
+      defSel.innerHTML = staffList.map(name => `<option value="${name}" ${name === defaultStaff ? 'selected' : ''}>${name}</option>`).join('');
+    }
+
+    function handleRecordedByChange() {
+      const val = document.getElementById('txRecordedBy').value;
+      const box = document.getElementById('customStaffBox');
+      const input = document.getElementById('txCustomRecordedBy');
+      if (val === '__OTHER__') {
+        box.classList.remove('hidden');
+        input.required = true;
+      } else {
+        box.classList.add('hidden');
+        input.required = false;
+      }
+    }
+
+    function addStaffName() {
+      const input = document.getElementById('newStaffInput');
+      const name = input.value.trim();
+      if (!name) return;
+      if (!staffList.includes(name)) {
+        staffList.push(name);
+        localStorage.setItem(STAFF_KEY, JSON.stringify(staffList));
+      }
+      defaultStaff = name;
+      localStorage.setItem(DEFAULT_STAFF_KEY, defaultStaff);
+      input.value = '';
+      renderStaffOptions();
+      showToast('เพิ่มผู้บันทึก "' + name + '" เรียบร้อย');
+    }
+
+    function removeStaffName(name) {
+      staffList = staffList.filter(s => s !== name);
+      localStorage.setItem(STAFF_KEY, JSON.stringify(staffList));
+      if (defaultStaff === name) {
+        defaultStaff = staffList[0] || '';
+        localStorage.setItem(DEFAULT_STAFF_KEY, defaultStaff);
+      }
+      renderStaffOptions();
+    }
+
+    function saveDefaultStaff() {
+      defaultStaff = document.getElementById('defaultStaffSelect').value;
+      localStorage.setItem(DEFAULT_STAFF_KEY, defaultStaff);
+      renderStaffOptions();
+      showToast('ตั้งค่าผู้บันทึกเริ่มต้นเป็น "' + defaultStaff + '"');
+    }
+
+    function handleSlipPreview(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      document.getElementById('slipFileName').textContent = file.name;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const maxDim = 900;
+          let w = img.width, h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+            else { w = Math.round(w * maxDim / h); h = maxDim; }
+          }
+          canvas.width = w;
+          canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          currentSlipBase64 = canvas.toDataURL('image/jpeg', 0.75);
+          document.getElementById('slipPreviewImg').src = currentSlipBase64;
+          document.getElementById('slipPreviewWrap').classList.remove('hidden');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearSlip() {
+      currentSlipBase64 = '';
+      document.getElementById('txSlip').value = '';
+      document.getElementById('slipFileName').textContent = 'แตะเพื่อถ่ายรูปหรือเลือกภาพสลิป';
+      document.getElementById('slipPreviewWrap').classList.add('hidden');
+    }
+
+    async function handleSaveTransaction(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btnSubmit');
+      btn.disabled = true;
+      btn.innerHTML = '<span>กำลังส่งข้อมูลเข้า Google Sheets...</span>';
+
+      const selectedStaff = document.getElementById('txRecordedBy').value;
+      const recordedBy = selectedStaff === '__OTHER__'
+        ? document.getElementById('txCustomRecordedBy').value.trim()
+        : selectedStaff;
+
+      if (recordedBy) {
+        if (!staffList.includes(recordedBy)) {
+          staffList.push(recordedBy);
+          localStorage.setItem(STAFF_KEY, JSON.stringify(staffList));
+        }
+        defaultStaff = recordedBy;
+        localStorage.setItem(DEFAULT_STAFF_KEY, defaultStaff);
+      }
+
+      const payload = {
+        id: Date.now(),
+        date: document.getElementById('txDate').value,
+        type: document.getElementById('txType').value,
+        category: document.getElementById('txCategory').value,
+        description: document.getElementById('txDescription').value.trim(),
+        paymentMethod: document.getElementById('txPayment').value,
+        amount: parseFloat(document.getElementById('txAmount').value) || 0,
+        recordedBy: recordedBy || 'ไม่ระบุ',
+        notes: document.getElementById('txNotes').value.trim(),
+        slipBase64: currentSlipBase64
+      };
+
+      transactions.unshift(payload);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+      populateMonthFilter();
+      renderAll();
+
+      try {
+        await fetch(scriptUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        showToast('บันทึกแล้ว กำลังซิงก์ข้อมูลกลาง...');
+        setTimeout(() => syncFromSheets(false), 1800);
+      } catch (err) {
+        showToast('บันทึกในเครื่องแล้ว (ตรวจสอบการเชื่อมต่อเน็ต)');
+      }
+
+      document.getElementById('txAmount').value = '';
+      document.getElementById('txDescription').value = '';
+      document.getElementById('txNotes').value = '';
+      clearSlip();
+      renderStaffOptions();
+
+      btn.disabled = false;
+      btn.innerHTML = '<i data-lucide="send" class="w-4 h-4"></i><span>บันทึกและซิงก์เข้า Google Sheets</span>';
+      lucide.createIcons();
+      switchTab('dashboard');
+    }
+
+    function populateMonthFilter() {
+      const filter = document.getElementById('monthFilter');
+      const current = filter.value;
+      const months = [...new Set(transactions.map(t => (t.date || '').slice(0, 7)).filter(Boolean))].sort().reverse();
+      filter.innerHTML = '<option value="ALL">ทั้งหมด (ทุกเดือน)</option>' +
+        months.map(m => `<option value="${m}">${m}</option>`).join('');
+      if (months.includes(current)) filter.value = current;
+    }
+
+    function renderAll() {
+      const selectedMonth = document.getElementById('monthFilter').value;
+      const filtered = selectedMonth === 'ALL'
+        ? transactions
+        : transactions.filter(t => (t.date || '').startsWith(selectedMonth));
+
+      const incomeItems = filtered.filter(t => t.type === 'รายรับ');
+      const expenseItems = filtered.filter(t => t.type === 'รายจ่าย');
+
+      const totalIncome = incomeItems.reduce((s, t) => s + Number(t.amount || 0), 0);
+      const totalExpense = expenseItems.reduce((s, t) => s + Number(t.amount || 0), 0);
+      const netProfit = totalIncome - totalExpense;
+      const margin = totalIncome > 0 ? ((netProfit / totalIncome) * 100).toFixed(1) : '0.0';
+
+      document.getElementById('kpiIncome').textContent = '฿' + totalIncome.toLocaleString('th-TH');
+      document.getElementById('kpiIncomeCount').textContent = incomeItems.length + ' รายการ';
+      document.getElementById('kpiExpense').textContent = '฿' + totalExpense.toLocaleString('th-TH');
+      document.getElementById('kpiExpenseCount').textContent = expenseItems.length + ' รายการ';
+      document.getElementById('kpiProfit').textContent = '฿' + netProfit.toLocaleString('th-TH');
+      document.getElementById('kpiMargin').textContent = margin + '%';
+      document.getElementById('kpiMarginLabel').textContent = totalIncome === 0 ? 'ยังไม่มีข้อมูล' : (netProfit >= 0 ? 'กำไรสุทธิเป็นบวก' : 'ขาดทุนสุทธิ');
+
+      renderRecentList(filtered.slice(0, 5));
+      renderHistory();
+      renderChart();
+    }
+
+    function renderRecentList(items) {
+      const box = document.getElementById('recentList');
+      if (!items.length) {
+        box.innerHTML = '<div class="text-center text-xs text-slate-400 py-4">ยังไม่มีรายการบันทึกในระบบกลาง</div>';
+        return;
+      }
+      box.innerHTML = items.map(t => createItemCard(t)).join('');
+      lucide.createIcons();
+    }
+
+    function renderHistory() {
+      const q = (document.getElementById('searchInput').value || '').toLowerCase();
+      const box = document.getElementById('historyList');
+      const list = transactions.filter(t =>
+        (t.description || '').toLowerCase().includes(q) ||
+        (t.category || '').toLowerCase().includes(q) ||
+        (t.recordedBy || '').toLowerCase().includes(q)
+      );
+      if (!list.length) {
+        box.innerHTML = '<div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-400">ไม่พบรายการที่ค้นหา</div>';
+        return;
+      }
+      box.innerHTML = list.map(t => createItemCard(t)).join('');
+      lucide.createIcons();
+    }
+
+    function createItemCard(t) {
+      const isIncome = t.type === 'รายรับ';
+      let slipBtn = '';
+      if (t.slipBase64) {
+        slipBtn = `<button onclick="openSlip('${t.id}')" class="mt-1 inline-flex items-center gap-1 text-[11px] text-teal-700 bg-teal-50 px-2 py-0.5 rounded-md"><i data-lucide="image" class="w-3 h-3"></i> ดูสลิป</button>`;
+      } else if (t.slipUrl) {
+        slipBtn = `<a href="${t.slipUrl}" target="_blank" class="mt-1 inline-flex items-center gap-1 text-[11px] text-teal-700 bg-teal-50 px-2 py-0.5 rounded-md"><i data-lucide="external-link" class="w-3 h-3"></i> เปิดสลิป Drive</a>`;
+      }
+      return `
+        <div class="bg-white rounded-2xl p-3.5 border border-slate-100 shadow-2xs flex items-center justify-between gap-3">
+          <div class="flex items-start gap-3 min-w-0">
+            <div class="w-9 h-9 rounded-xl ${isIncome ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'} flex items-center justify-center shrink-0 mt-0.5">
+              <i data-lucide="${isIncome ? 'arrow-down-left' : 'arrow-up-right'}" class="w-4 h-4"></i>
+            </div>
+            <div class="min-w-0">
+              <div class="text-sm font-medium text-slate-800 truncate">${t.description}</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">
+                ${t.date} • ${t.category} • ผู้บันทึก: <span class="text-teal-700 font-medium">${t.recordedBy || '-'}</span>
+              </div>
+              ${slipBtn}
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="text-sm font-bold ${isIncome ? 'text-emerald-600' : 'text-rose-600'}">
+              ${isIncome ? '+' : '-'}฿${Number(t.amount).toLocaleString('th-TH')}
+            </div>
+            <div class="text-[10px] text-slate-400">${t.paymentMethod}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function openSlip(id) {
+      const item = transactions.find(t => String(t.id) === String(id));
+      if (!item || !item.slipBase64) return;
+      document.getElementById('modalSlipImg').src = item.slipBase64;
+      const modal = document.getElementById('slipModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function renderChart() {
+      const ctx = document.getElementById('monthlyChart').getContext('2d');
+      const monthMap = {};
+      transactions.forEach(t => {
+        const m = (t.date || '').slice(0, 7) || 'ไม่ระบุ';
+        if (!monthMap[m]) monthMap[m] = { income: 0, expense: 0 };
+        if (t.type === 'รายรับ') monthMap[m].income += Number(t.amount || 0);
+        else monthMap[m].expense += Number(t.amount || 0);
+      });
+      const labels = Object.keys(monthMap).sort();
+      const incomeData = labels.map(m => monthMap[m].income);
+      const expenseData = labels.map(m => monthMap[m].expense);
+
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels.length ? labels : ['ยังไม่มีข้อมูล'],
+          datasets: [
+            { label: 'รายรับ', data: incomeData.length ? incomeData : [0], backgroundColor: '#10b981', borderRadius: 6 },
+            { label: 'รายจ่าย', data: expenseData.length ? expenseData : [0], backgroundColor: '#f43f5e', borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { family: 'Prompt', size: 11 } } } },
+          scales: { y: { beginAtZero: true, ticks: { font: { size: 10 } } }, x: { ticks: { font: { size: 10 } } } }
+        }
+      });
+    }
+
+    function openSettingsModal() {
+      renderStaffOptions();
+      const modal = document.getElementById('settingsModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeSettingsModal() {
+      const modal = document.getElementById('settingsModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveScriptUrl() {
+      const val = document.getElementById('scriptUrlInput').value.trim();
+      if (val) {
+        scriptUrl = val;
+        localStorage.setItem(URL_KEY, scriptUrl);
+        showToast('บันทึกลิงก์ Web App แล้ว');
+        syncFromSheets(false);
+      }
+    }
+
+    function resetScriptUrl() {
+      scriptUrl = DEFAULT_SCRIPT_URL;
+      localStorage.setItem(URL_KEY, scriptUrl);
+      document.getElementById('scriptUrlInput').value = scriptUrl;
+      showToast('คืนค่าเริ่มต้นเรียบร้อย');
+      syncFromSheets(false);
+    }
+
+    function clearAllLocalData() {
+      if (!confirm('ล้างแคชในเครื่องนี้ แล้วดึงข้อมูลกลางใหม่จาก Google Sheets?')) return;
+      transactions = [];
+      localStorage.removeItem(STORAGE_KEY);
+      populateMonthFilter();
+      renderAll();
+      closeSettingsModal();
+      syncFromSheets(true);
+    }
+
+    function exportCSV() {
+      if (!transactions.length) {
+        showToast('ยังไม่มีข้อมูลสำหรับส่งออก');
+        return;
+      }
+      const headers = ['วันที่', 'เดือน', 'ประเภท', 'หมวดหมู่', 'รายละเอียด', 'ช่องทางชำระเงิน', 'จำนวนเงิน', 'ผู้บันทึก', 'หมายเหตุ'];
+      const rows = transactions.map(t => [
+        t.date,
+        (t.date || '').slice(0, 7),
+        t.type,
+        t.category,
+        `"${(t.description || '').replace(/"/g, '""')}"`,
+        t.paymentMethod,
+        t.amount,
+        `"${(t.recordedBy || '').replace(/"/g, '""')}"`,
+        `"${(t.notes || '').replace(/"/g, '""')}"`
+      ].join(','));
+      const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `clinic_transactions_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
