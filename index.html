@@ -65,19 +65,38 @@
 
     <!-- TAB 1: DASHBOARD -->
     <section id="tab-dashboard" class="space-y-4">
-      <div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-100 flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2 text-sm text-slate-600 font-medium">
-          <i data-lucide="calendar" class="w-4 h-4 text-teal-700"></i>
-          <span>ช่วงเวลา:</span>
+      <!-- Filter Card (Monthly & Daily) -->
+      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 text-xs text-slate-600 font-medium">
+            <i data-lucide="calendar" class="w-4 h-4 text-teal-700"></i>
+            <span>รายเดือน:</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="monthFilter" onchange="onMonthFilterChange()" class="bg-teal-50 text-teal-800 text-xs font-medium rounded-xl px-3 py-1.5 border border-teal-100 focus:outline-none">
+              <option value="ALL">ทั้งหมด (ทุกเดือน)</option>
+            </select>
+            <button onclick="syncFromSheets(true)" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium px-2.5 py-1.5 rounded-xl flex items-center gap-1">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>อัปเดต</span>
+            </button>
+          </div>
         </div>
-        <div class="flex items-center gap-2">
-          <select id="monthFilter" onchange="renderAll()" class="bg-teal-50 text-teal-800 text-sm font-medium rounded-xl px-3 py-1.5 border border-teal-100 focus:outline-none">
-            <option value="ALL">ทั้งหมด (ทุกเดือน)</option>
-          </select>
-          <button onclick="syncFromSheets(true)" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium px-2.5 py-2 rounded-xl flex items-center gap-1">
-            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-            <span>อัปเดต</span>
-          </button>
+
+        <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+          <div class="flex items-center gap-2 text-xs text-slate-600 font-medium shrink-0">
+            <i data-lucide="calendar-days" class="w-4 h-4 text-teal-700"></i>
+            <span>รายวัน:</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <input type="date" id="dateFilter" onchange="onDateFilterChange()" class="bg-slate-50 text-slate-700 text-xs font-medium rounded-xl px-2.5 py-1.5 border border-slate-200 focus:outline-none focus:border-teal-600" />
+            <button type="button" onclick="setTodayFilter()" class="bg-teal-50 hover:bg-teal-100 text-teal-800 text-[11px] font-medium px-2.5 py-1.5 rounded-xl border border-teal-100 shrink-0">
+              วันนี้
+            </button>
+            <button type="button" id="clearDateBtn" onclick="clearDateFilter()" class="hidden bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-medium px-2 py-1.5 rounded-xl border border-rose-100 shrink-0">
+              ล้าง
+            </button>
+          </div>
         </div>
       </div>
 
@@ -113,7 +132,7 @@
             </span>
           </div>
           <div id="kpiProfit" class="text-xl font-bold">฿0</div>
-          <div class="text-[11px] text-teal-200 mt-0.5">รายรับหักรายจ่าย</div>
+          <div id="kpiPeriodLabel" class="text-[11px] text-teal-200 mt-0.5">รายรับหักรายจ่าย</div>
         </div>
 
         <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
@@ -142,10 +161,10 @@
         </div>
       </div>
 
-      <!-- Recent 5 Items -->
+      <!-- Filtered Items List -->
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
         <div class="flex items-center justify-between mb-3">
-          <h2 class="font-semibold text-sm text-slate-800">รายการล่าสุดในระบบกลาง</h2>
+          <h2 id="recentListTitle" class="font-semibold text-sm text-slate-800">รายการล่าสุดในระบบกลาง</h2>
           <button onclick="switchTab('history')" class="text-xs text-teal-700 font-medium">ดูทั้งหมด</button>
         </div>
         <div id="recentList" class="space-y-2.5"></div>
@@ -245,7 +264,7 @@
     <!-- TAB 3: HISTORY & SLIPS -->
     <section id="tab-history" class="hidden space-y-3">
       <div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-100 flex items-center justify-between gap-2">
-        <input type="text" id="searchInput" oninput="renderHistory()" placeholder="ค้นหาชื่อคนไข้, หมวดหมู่, ผู้บันทึก..." class="w-full text-sm px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:border-teal-600" />
+        <input type="text" id="searchInput" oninput="renderHistory()" placeholder="ค้นหาชื่อคนไข้, หมวดหมู่, วันที่ (2026-12-14)..." class="w-full text-sm px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:border-teal-600" />
         <button onclick="syncFromSheets(true)" class="shrink-0 bg-teal-50 text-teal-800 text-xs font-semibold px-3 py-2.5 rounded-xl border border-teal-100">
           ซิงก์
         </button>
@@ -341,10 +360,10 @@
 
   <script>
     const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxsS0ydP9bQAbZpH4VkZesYxqn5SJ5RgPfucfAHyBEXLw2HDZ3WzmlBG-eiCjhPhWelmQ/exec';
-    const STORAGE_KEY = 'clinic_transactions_shared_v13';
-    const STAFF_KEY = 'clinic_staff_list_v13';
-    const DEFAULT_STAFF_KEY = 'clinic_default_staff_v13';
-    const URL_KEY = 'clinic_gas_url_v13';
+    const STORAGE_KEY = 'clinic_transactions_shared_v14';
+    const STAFF_KEY = 'clinic_staff_list_v14';
+    const DEFAULT_STAFF_KEY = 'clinic_default_staff_v14';
+    const URL_KEY = 'clinic_gas_url_v14';
 
     const CATEGORIES = {
       'รายรับ': ['ค่าตรวจรักษา', 'ค่ายาและเวชภัณฑ์', 'ค่าทำหัตถการ/แผล', 'ค่าตรวจสุขภาพ/ใบรับรองแพทย์', 'รายรับอื่นๆ'],
@@ -359,6 +378,12 @@
     let scriptUrl = localStorage.getItem(URL_KEY) || DEFAULT_SCRIPT_URL;
     let currentSlipBase64 = '';
     let chartInstance = null;
+
+    function getLocalTodayStr() {
+      const now = new Date();
+      const tzOffset = now.getTimezoneOffset() * 60000;
+      return new Date(now - tzOffset).toISOString().split('T')[0];
+    }
 
     function showToast(msg) {
       const toast = document.getElementById('toast');
@@ -422,7 +447,7 @@
     }
 
     function initApp() {
-      document.getElementById('txDate').value = new Date().toISOString().split('T')[0];
+      document.getElementById('txDate').value = getLocalTodayStr();
       document.getElementById('scriptUrlInput').value = scriptUrl;
       setFormType('รายรับ');
       renderStaffOptions();
@@ -445,6 +470,39 @@
       if (tab === 'add') renderStaffOptions();
       else syncFromSheets(false);
       lucide.createIcons();
+    }
+
+    function onMonthFilterChange() {
+      document.getElementById('dateFilter').value = '';
+      document.getElementById('clearDateBtn').classList.add('hidden');
+      renderAll();
+    }
+
+    function onDateFilterChange() {
+      const val = document.getElementById('dateFilter').value;
+      const clearBtn = document.getElementById('clearDateBtn');
+      if (val) {
+        clearBtn.classList.remove('hidden');
+        const monthPart = val.slice(0, 7);
+        const monthSelect = document.getElementById('monthFilter');
+        if ([...monthSelect.options].some(o => o.value === monthPart)) {
+          monthSelect.value = monthPart;
+        }
+      } else {
+        clearBtn.classList.add('hidden');
+      }
+      renderAll();
+    }
+
+    function setTodayFilter() {
+      document.getElementById('dateFilter').value = getLocalTodayStr();
+      onDateFilterChange();
+    }
+
+    function clearDateFilter() {
+      document.getElementById('dateFilter').value = '';
+      document.getElementById('clearDateBtn').classList.add('hidden');
+      renderAll();
     }
 
     function setFormType(type) {
@@ -620,10 +678,15 @@
     }
 
     function renderAll() {
+      const selectedDate = document.getElementById('dateFilter').value;
       const selectedMonth = document.getElementById('monthFilter').value;
-      const filtered = selectedMonth === 'ALL'
-        ? transactions
-        : transactions.filter(t => (t.date || '').startsWith(selectedMonth));
+
+      let filtered = transactions;
+      if (selectedDate) {
+        filtered = transactions.filter(t => (t.date || '').startsWith(selectedDate));
+      } else if (selectedMonth !== 'ALL') {
+        filtered = transactions.filter(t => (t.date || '').startsWith(selectedMonth));
+      }
 
       const incomeItems = filtered.filter(t => t.type === 'รายรับ');
       const expenseItems = filtered.filter(t => t.type === 'รายจ่าย');
@@ -638,10 +701,19 @@
       document.getElementById('kpiExpense').textContent = '฿' + totalExpense.toLocaleString('th-TH');
       document.getElementById('kpiExpenseCount').textContent = expenseItems.length + ' รายการ';
       document.getElementById('kpiProfit').textContent = '฿' + netProfit.toLocaleString('th-TH');
+      document.getElementById('kpiPeriodLabel').textContent = selectedDate ? ('เฉพาะวันที่ ' + selectedDate) : 'รายรับหักรายจ่าย';
       document.getElementById('kpiMargin').textContent = margin + '%';
       document.getElementById('kpiMarginLabel').textContent = totalIncome === 0 ? 'ยังไม่มีข้อมูล' : (netProfit >= 0 ? 'กำไรสุทธิเป็นบวก' : 'ขาดทุนสุทธิ');
 
-      renderRecentList(filtered.slice(0, 5));
+      const listTitle = document.getElementById('recentListTitle');
+      if (selectedDate) {
+        listTitle.textContent = 'รายการวันที่ ' + selectedDate + ' (' + filtered.length + ' รายการ)';
+        renderRecentList(filtered);
+      } else {
+        listTitle.textContent = 'รายการล่าสุดในระบบกลาง';
+        renderRecentList(filtered.slice(0, 5));
+      }
+
       renderHistory();
       renderChart();
     }
@@ -649,7 +721,7 @@
     function renderRecentList(items) {
       const box = document.getElementById('recentList');
       if (!items.length) {
-        box.innerHTML = '<div class="text-center text-xs text-slate-400 py-4">ยังไม่มีรายการบันทึกในระบบกลาง</div>';
+        box.innerHTML = '<div class="text-center text-xs text-slate-400 py-4">ไม่พบรายการในช่วงเวลาที่เลือก</div>';
         return;
       }
       box.innerHTML = items.map(t => createItemCard(t)).join('');
@@ -662,7 +734,8 @@
       const list = transactions.filter(t =>
         (t.description || '').toLowerCase().includes(q) ||
         (t.category || '').toLowerCase().includes(q) ||
-        (t.recordedBy || '').toLowerCase().includes(q)
+        (t.recordedBy || '').toLowerCase().includes(q) ||
+        (t.date || '').toLowerCase().includes(q)
       );
       if (!list.length) {
         box.innerHTML = '<div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-400">ไม่พบรายการที่ค้นหา</div>';
