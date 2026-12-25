@@ -984,9 +984,18 @@
                 const result = await res.json();
 
                 if (result && result.status === 'success' && Array.isArray(result.patients)) {
+                    // ป้องกันข้อมูลหาย: หากข้อมูลในเครื่องมีมากกว่าบน Cloud (เช่น นำเข้าจาก Excel ไว้หลายพันราย)
+                    // และไม่ได้เป็นการกดปุ่มซิงค์ด้วยตัวเอง จะไม่ดึงข้อมูลเก่าที่น้อยกว่ามาเขียนทับ
+                    if (!showToastOnResult && patients.length > result.patients.length) {
+                        setCloudStatus(`ใช้ข้อมูลในเครื่อง (${patients.length.toLocaleString()} ราย)`, 'bg-emerald-500');
+                        return;
+                    }
+
                     if (result.patients.length > 0) {
                         patients = normalizePatientArray(result.patients);
-                        localStorage.setItem(STORAGE_KEY, JSON.stringify(patients));
+                        try {
+                            localStorage.setItem(STORAGE_KEY, JSON.stringify(patients));
+                        } catch (_) {}
                         renderDashboard();
                         renderPatientTable();
                         const hnDisplay = document.getElementById('form-hn-display');
