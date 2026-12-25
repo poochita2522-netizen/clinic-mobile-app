@@ -1877,10 +1877,39 @@
             const reader = new FileReader();
             reader.onload = function(e) {
                 try {
-                    const importedData = JSON.parse(e.target.result);
+                    let rawText = String(e.target.result || '').replace(/^\uFEFF/, '').trim();
+                    let importedData = null;
+
+                    try {
+                        importedData = JSON.parse(rawText);
+                    } catch (parseErr) {
+                        // กรณีไฟล์ JSON ถูกตัดจบหรือมีลูกน้ำเกิน ให้กู้คืนข้อมูลทีละรายการ {...}
+                        const fixedText = rawText.replace(/,\s*([}\]])/g, '$1');
+                        try {
+                            importedData = JSON.parse(fixedText);
+                        } catch (secondErr) {
+                            const recovered = [];
+                            const objMatches = rawText.match(/\{[^{}]*\}/g) || [];
+                            objMatches.forEach(chunk => {
+                                try {
+                                    recovered.push(JSON.parse(chunk));
+                                } catch (_) {}
+                            });
+                            if (recovered.length > 0) {
+                                importedData = recovered;
+                            } else {
+                                throw parseErr;
+                            }
+                        }
+                    }
+
                     if (!Array.isArray(importedData)) {
-                        showToast('รูปแบบไฟล์ JSON ไม่ถูกต้อง', 'error');
-                        return;
+                        if (importedData && Array.isArray(importedData.patients)) {
+                            importedData = importedData.patients;
+                        } else {
+                            showToast('รูปแบบไฟล์ JSON ไม่ถูกต้อง', 'error');
+                            return;
+                        }
                     }
 
                     patients = normalizePatientArray(importedData);
