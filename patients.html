@@ -1052,9 +1052,12 @@
 
                 if (result && result.status === 'success' && Array.isArray(result.patients)) {
                     // ป้องกันข้อมูลหาย: หากข้อมูลในเครื่องมีมากกว่าบน Cloud (เช่น นำเข้าจาก Excel ไว้หลายพันราย)
-                    // และไม่ได้เป็นการกดปุ่มซิงค์ด้วยตัวเอง จะไม่ดึงข้อมูลเก่าที่น้อยกว่ามาเขียนทับ
-                    if (!showToastOnResult && patients.length > result.patients.length) {
+                    // จะไม่ดึงข้อมูลเก่าที่น้อยกว่ามาเขียนทับทั้งตอนโหลดอัตโนมัติและตอนกดปุ่มซิงค์
+                    if (patients.length > result.patients.length) {
                         setCloudStatus(`ใช้ข้อมูลในเครื่อง (${patients.length.toLocaleString()} ราย)`, 'bg-emerald-500');
+                        if (showToastOnResult) {
+                            showToast(`ข้อมูลในเครื่องมีมากกว่า (${patients.length.toLocaleString()} ราย vs Cloud ${result.patients.length} ราย) จึงคงข้อมูลในเครื่องไว้เพื่อป้องกันข้อมูลหาย`, 'info');
+                        }
                         return;
                     }
 
