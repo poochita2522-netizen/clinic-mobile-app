@@ -730,110 +730,111 @@
         // --- Storage Key, Cloud API & State ---
         const STORAGE_KEY = 'phrain_clinic_patients_v1';
         const GOOGLE_SHEET_API_URL = 'https://script.google.com/macros/s/AKfycbyX9q2fZmS0DXQ8BuZZ57T9kIHl5d1QB920t6EQWEFRyxD3eRMKLJHv0GykKdFGTP01DQ/exec';
+        const IDB_NAME = 'PhrainClinicDB';
+        const IDB_STORE = 'clinicStore';
         let patients = [];
         let activeModalPatientId = null;
         let isSyncing = false;
         let patientListPage = 1;
         const PAGE_SIZE = 50;
 
-        // --- Helper: Normalize Thai JSON format to Clinic format ---
-        function normalizePatientArray(rawArr) {
-            if (!Array.isArray(rawArr)) return [];
-            const needsConversion = rawArr.some(item =>
-                item && (!item.hn || !item.fullName) && (
-                    Object.prototype.hasOwnProperty.call(item, 'ชื่อ') ||
-                    Object.prototype.hasOwnProperty.call(item, 'นามสกุล')
-                )
-            );
-            if (!needsConversion) return rawArr;
-
-            const yearShort = String(new Date().getFullYear() + 543).slice(-2);
-            const nowISO = new Date().toISOString();
-            const result = [];
-            let seq = 0;
-
-            rawArr.forEach(item => {
-                if (!item) return;
-                // ถ้าเป็นรูปแบบระบบเดิมอยู่แล้วให้คงไว้
-                if (item.hn && item.fullName) {
-                    result.push(item);
+        // --- IndexedDB Helper (รองรับข้อมูล 20,000+ รายชื่อ ไม่ติดข้อจำกัด 5MB ของ localStorage) ---
+        function openClinicIDB() {
+            return new Promise((resolve, reject) => {
+                if (!window.indexedDB) {
+                    reject(new Error('เบราว์เซอร์ไม่รองรับ IndexedDB'));
                     return;
                 }
-                const firstName = String(item['ชื่อ'] || '').replace(/\s+/g, ' ').trim();
-                const lastName = String(item['นามสกุล'] || '').replace(/\s+/g, ' ').trim();
-                if ((!firstName && !lastName) || firstName === 'ไม่มี') return;
-
-                seq++;
-                const fullName = `${firstName} ${lastName}`.trim();
-                const cid = String(item['เลขที่บัตรประชาชน'] || '').trim();
-                const phone = String(item['เบอร์โทร'] || '').trim();
-                const ageRaw = item['อายุ'] !== undefined && item['อายุ'] !== null ? String(item['อายุ']).trim() : '';
-
-                let dob = '';
-                if (ageRaw) {
-                    const yearsNum = parseFloat(ageRaw);
-                    if (!isNaN(yearsNum) && !ageRaw.includes('เดือน')) {
-                        const birthYear = new Date().getFullYear() - Math.floor(yearsNum);
-                        dob = `${birthYear}-01-01`;
+                const req = indexedDB.open(IDB_NAME, 1);
+                req.onupgradeneeded = (e) => {
+                    const db = e.target.result;
+                    if (!db.objectStoreNames.contains(IDB_STORE)) {
+                        db.createObjectStore(IDB_STORE);
                     }
-                }
-
-                const hn = item['ID']
-                    ? `HN${yearShort}${String(item['ID']).padStart(4, '0')}`
-                    : `HN${yearShort}${String(seq).padStart(4, '0')}`;
-
-                result.push({
-                    id: 'p_imp_' + seq,
-                    hn: hn,
-                    prefix: '',
-                    fullName: fullName,
-                    cid: cid,
-                    dob: dob,
-                    gender: 'อื่นๆ',
-                    bloodGroup: 'ไม่ทราบ',
-                    phone: phone,
-                    right: 'ชำระเงินเอง',
-                    emergency: '',
-                    address: '',
-                    allergy: '',
-                    chronic: '',
-                    registeredAt: nowISO,
-                    visits: []
-                });
+                };
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
             });
-            return result;
         }
 
-        // --- Helper: Format Date to Thai ---
-        function formatThaiDate(dateStr, includeTime = false) {
-            if (!dateStr) return '-';
-            const d = new Date(dateStr);
-            if (isNaN(d.getTime())) return dateStr;
-            const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-            const day = d.getDate();
-            const month = months[d.getMonth()];
-            const year = d.getFullYear() + 543;
-            if (!includeTime) return `${day} ${month} ${year}`;
-            const hh = String(d.getHours()).padStart(2, '0');
-            const mm = String(d.getMinutes()).padStart(2, '0');
-            return `${day} ${month} ${year} เวลา ${hh}:${mm} น.`;
+        async function savePatientsToIDB(data) {
+            try {
+                const db = await openClinicIDB();
+                return new Promise((resolve, reject) => {
+                    const tx = db.transaction(IDB_STORE, 'readwrite');
+                    const store = tx.objectStore(IDB_STORE);
+                    store.put(data, STORAGE_KEY);
+                    tx.oncomplete = () => resolve(true);
+                    tx.onerror = () => reject(tx.error);
+                });
+            } catch (err) {
+                console.warn('IndexedDB save error:', err);
+                return false;
+            }
+        }
+
+        async function loadPatientsFromIDB() {
+            try {
+                const db = await openClinicIDB();
+                return new Promise((resolve, reject) => {
+                    const tx = db.transaction(IDB_STORE, 'readonly');
+                    const store = tx.objectStore(IDB_STORE);
+                    const req = store.get(STORAGE_KEY);
+                    req.onsuccess = () => resolve(req.result || null);
+                    req.onerror = () => reject(req.error);
+                });
+            } catch (err) {
+                console.warn('IndexedDB load error:', err);
+                return null;
+            }
+        }
+
+        // --- Utility & Helper Functions ---
+        function setCloudStatus(text, dotClass = 'bg-emerald-500') {
+            const textEl = document.getElementById('cloud-status-text');
+            const dotEl = document.getElementById('cloud-status-dot');
+            if (textEl) textEl.textContent = text;
+            if (dotEl) dotEl.className = `w-2 h-2 rounded-full ${dotClass}`;
         }
 
         function getTodayISO() {
             const d = new Date();
-            const offset = d.getTimezoneOffset() * 60000;
-            return new Date(d.getTime() - offset).toISOString().split('T')[0];
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
         }
 
         function getNowDateTimeLocal() {
             const d = new Date();
-            const offset = d.getTimezoneOffset() * 60000;
-            return new Date(d.getTime() - offset).toISOString().slice(0, 16);
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            const hours = String(d.getHours()).padStart(2, '0');
+            const mins = String(d.getMinutes()).padStart(2, '0');
+            return `${year}-${month}-${day}T${hours}:${mins}`;
+        }
+
+        function formatThaiDate(dateStr, includeTime = false) {
+            if (!dateStr) return '-';
+            const d = new Date(dateStr);
+            if (isNaN(d.getTime())) return dateStr;
+            const thaiMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+            const day = d.getDate();
+            const month = thaiMonths[d.getMonth()];
+            const year = d.getFullYear() + 543;
+            if (includeTime) {
+                const hours = String(d.getHours()).padStart(2, '0');
+                const mins = String(d.getMinutes()).padStart(2, '0');
+                return `${day} ${month} ${year} เวลา ${hours}:${mins} น.`;
+            }
+            return `${day} ${month} ${year}`;
         }
 
         function calculateAge(dobStr) {
             if (!dobStr) return '-';
             const dob = new Date(dobStr);
+            if (isNaN(dob.getTime())) return '-';
             const today = new Date();
             let age = today.getFullYear() - dob.getFullYear();
             const m = today.getMonth() - dob.getMonth();
@@ -844,76 +845,139 @@
         }
 
         function calculateAgeDisplay() {
-            const dob = document.getElementById('p-dob').value;
-            document.getElementById('p-age-display').value = calculateAge(dob);
+            const dobVal = document.getElementById('p-dob').value;
+            document.getElementById('p-age-display').value = calculateAge(dobVal);
         }
 
         function generateNextHN() {
             const yearShort = String(new Date().getFullYear() + 543).slice(-2);
-            let maxSeq = 0;
+            const prefix = `HN${yearShort}`;
+            let maxNum = 0;
             patients.forEach(p => {
-                if (p.hn && p.hn.startsWith(`HN${yearShort}`)) {
-                    const num = parseInt(p.hn.slice(4), 10);
-                    if (!isNaN(num) && num > maxSeq) maxSeq = num;
+                if (p && typeof p.hn === 'string' && p.hn.startsWith(prefix)) {
+                    const num = parseInt(p.hn.slice(prefix.length), 10);
+                    if (!isNaN(num) && num > maxNum) maxNum = num;
                 }
             });
-            return `HN${yearShort}${String(maxSeq + 1).padStart(4, '0')}`;
+            return `${prefix}${String(maxNum + 1).padStart(4, '0')}`;
         }
 
-        // --- Sample Seed Data ---
-        function getSeedData() {
-            const today = getTodayISO();
-            const now = new Date();
-            const y = now.getFullYear();
-            const m = String(now.getMonth() + 1).padStart(2, '0');
-            const yearShort = String(y + 543).slice(-2);
+        function normalizePatientArray(rawArray) {
+            if (!Array.isArray(rawArray)) return [];
+            const yearShort = String(new Date().getFullYear() + 543).slice(-2);
+            const nowISO = new Date().toISOString();
+            const result = [];
+            let seq = 0;
 
+            rawArray.forEach(item => {
+                if (!item || typeof item !== 'object') return;
+                // ข้อมูลอยู่ในรูปแบบระบบเดิมแล้ว
+                if (item.hn && item.fullName !== undefined) {
+                    result.push({
+                        ...item,
+                        visits: Array.isArray(item.visits) ? item.visits : []
+                    });
+                    return;
+                }
+                // แปลงจากไฟล์ JSON ภาษาไทย (เช่น พระอินทร์ราชา.json)
+                const firstName = String(item['ชื่อ'] || item['First Name'] || '').trim();
+                const lastName = String(item['นามสกุล'] || item['Last Name'] || '').trim();
+                const combined = String(item['ชื่อ-นามสกุล'] || item['ชื่อ - นามสกุล'] || '').trim();
+                const fullName = combined || `${firstName} ${lastName}`.trim();
+                if (!fullName || fullName === 'ไม่มี') return;
+
+                seq++;
+                const rawId = item['ID'] || item['id'] || '';
+                const hn = item['HN'] || (rawId ? `HN${yearShort}${String(rawId).padStart(4, '0')}` : `HN${yearShort}${String(seq).padStart(4, '0')}`);
+                const ageRaw = String(item['อายุ'] || '').trim();
+                let dob = item['dob'] || item['วันเกิด'] || '';
+                if (!dob && ageRaw) {
+                    const yearsNum = parseFloat(ageRaw);
+                    if (!isNaN(yearsNum) && !ageRaw.includes('เดือน')) {
+                        dob = `${new Date().getFullYear() - Math.floor(yearsNum)}-01-01`;
+                    }
+                }
+
+                result.push({
+                    id: 'p_imp_' + seq + '_' + Date.now(),
+                    hn: String(hn),
+                    prefix: String(item['คำนำหน้า'] || item['prefix'] || ''),
+                    fullName: fullName,
+                    cid: String(item['เลขที่บัตรประชาชน'] || item['เลขบัตรประชาชน'] || item['cid'] || '').replace(/^'/, ''),
+                    dob: dob,
+                    gender: String(item['เพศ'] || item['gender'] || 'อื่นๆ'),
+                    bloodGroup: String(item['กรุ๊ปเลือด'] || item['bloodGroup'] || 'ไม่ทราบ'),
+                    phone: String(item['เบอร์โทร'] || item['เบอร์โทรศัพท์'] || item['phone'] || '').replace(/^'/, ''),
+                    right: String(item['สิทธิการรักษา'] || item['right'] || 'ชำระเงินเอง'),
+                    emergency: String(item['ผู้ติดต่อฉุกเฉิน'] || item['emergency'] || ''),
+                    address: String(item['ที่อยู่'] || item['address'] || ''),
+                    allergy: String(item['ประวัติแพ้ยา'] || item['allergy'] || ''),
+                    chronic: String(item['โรคประจำตัว'] || item['chronic'] || ''),
+                    registeredAt: item.registeredAt || nowISO,
+                    visits: Array.isArray(item.visits) ? item.visits : []
+                });
+            });
+            return result;
+        }
+
+        function getSeedData() {
+            const yearShort = String(new Date().getFullYear() + 543).slice(-2);
+            const today = getTodayISO();
             return [
                 {
-                    id: 'p1',
+                    id: 'p_seed_1',
                     hn: `HN${yearShort}0001`,
                     prefix: 'นาย',
                     fullName: 'สมชาย รักษ์สุขภาพ',
-                    cid: '1100800123451',
-                    dob: '1978-05-14',
+                    cid: '1100100123456',
+                    dob: '1980-05-15',
                     gender: 'ชาย',
                     bloodGroup: 'O',
-                    phone: '081-456-7890',
-                    right: 'ประกันสังคม',
-                    emergency: 'นางสมศรี รักษ์สุขภาพ (ภรรยา) 081-456-7891',
-                    address: '123/45 ม.3 ต.เชียงรากน้อย อ.บางปะอิน จ.พระนครศรีอยุธยา 13180',
-                    allergy: 'Penicillin (ผื่นแดงคัน)',
+                    phone: '081-234-5678',
+                    right: 'ชำระเงินเอง',
+                    emergency: 'นางสมศรี (ภรรยา) 081-234-5679',
+                    address: '123 หมู่ 4 ต.เชียงรากน้อย อ.บางปะอิน จ.พระนครศรีอยุธยา',
+                    allergy: '',
                     chronic: 'ความดันโลหิตสูง',
-                    registeredAt: `${y}-${m}-01T09:15:00`,
+                    registeredAt: new Date().toISOString(),
                     visits: [
                         {
-                            id: 'v101',
+                            id: 'v_seed_1',
                             datetime: `${today}T09:30`,
-                            cc: 'ปวดศีรษะ มึนงง เวียนศีรษะเวลาเปลี่ยนท่า',
-                            bp: '148/92',
-                            pr: '82',
+                            cc: 'ปวดศีรษะ เวียนศีรษะเล็กน้อย',
+                            bp: '140/90',
+                            pr: '78',
                             temp: '36.6',
-                            weight: '74',
-                            height: '168',
-                            dx: 'Essential Hypertension ( uncontrolled )',
-                            tx: 'Amlodipine 5mg 1x1 pc, Betahistine 16mg 1x3 pc',
-                            cost: '450',
-                            nextAppointment: `${today}`
+                            weight: '70',
+                            height: '170',
+                            dx: 'Essential Hypertension (uncontrolled)',
+                            tx: 'Amlodipine 5mg 1x1 pc, Paracetamol 500mg prn',
+                            cost: '350',
+                            nextAppointment: today
                         }
                     ]
                 }
             ];
         }
 
-        // --- Storage & Cloud Sync Functions ---
-        function setCloudStatus(text, colorClass = 'bg-emerald-500') {
-            const dot = document.getElementById('cloud-status-dot');
-            const label = document.getElementById('cloud-status-text');
-            if (dot) dot.className = `w-2 h-2 rounded-full ${colorClass}`;
-            if (label) label.textContent = text;
-        }
+        async function loadPatients() {
+            // 1. ลองโหลดจาก IndexedDB ก่อน (รองรับ 20,000+ รายชื่อ)
+            const idbData = await loadPatientsFromIDB();
+            if (Array.isArray(idbData) && idbData.length > 0) {
+                const normalized = normalizePatientArray(idbData);
+                let cleaned = false;
+                normalized.forEach(p => {
+                    if (p && typeof p.chronic === 'string' && p.chronic.startsWith('อายุที่บันทึกไว้:')) {
+                        p.chronic = '';
+                        cleaned = true;
+                    }
+                });
+                patients = normalized;
+                if (cleaned) await savePatientsToIDB(patients);
+                return;
+            }
 
-        function loadPatients() {
+            // 2. ถ้าใน IndexedDB ยังไม่มี ให้ดึงจาก localStorage เดิมแล้วบันทึกลง IndexedDB
             const raw = localStorage.getItem(STORAGE_KEY);
             if (raw) {
                 try {
@@ -928,25 +992,28 @@
                         }
                     });
                     patients = normalized;
+                    await savePatientsToIDB(patients);
                     if (cleaned || normalized.length !== parsed.length || (parsed[0] && !parsed[0].hn)) {
-                        localStorage.setItem(STORAGE_KEY, JSON.stringify(patients));
+                        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(patients)); } catch (_) {}
                     }
                 } catch (e) {
                     patients = getSeedData();
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(patients));
+                    await savePatientsToIDB(patients);
                 }
             } else {
                 patients = getSeedData();
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(patients));
+                await savePatientsToIDB(patients);
             }
         }
 
         function savePatients() {
+            // บันทึกลง IndexedDB เป็นหลัก (รองรับข้อมูลขนาดใหญ่ ไม่หายตอนรีเฟรช)
+            savePatientsToIDB(patients);
             try {
+                // สำรองลง localStorage เฉพาะกรณีข้อมูลไม่เกินขีดจำกัด
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(patients));
             } catch (err) {
-                console.warn('localStorage เต็มหรือบันทึกไม่ได้:', err);
-                showToast('ข้อมูลมีขนาดใหญ่มาก เกินพื้นที่จัดเก็บในเบราว์เซอร์ (กำลังแสดงผลเฉพาะรอบนี้)', 'info');
+                console.info('ข้อมูลใหญ่เกิน 5MB จึงบันทึกไว้ใน IndexedDB แทน (ไม่หายเมื่อรีเฟรช)');
             }
             pushToGoogleSheets();
         }
@@ -993,6 +1060,7 @@
 
                     if (result.patients.length > 0) {
                         patients = normalizePatientArray(result.patients);
+                        await savePatientsToIDB(patients);
                         try {
                             localStorage.setItem(STORAGE_KEY, JSON.stringify(patients));
                         } catch (_) {}
@@ -2075,9 +2143,9 @@
         }
 
         // --- Initialization ---
-        window.addEventListener('DOMContentLoaded', () => {
+        window.addEventListener('DOMContentLoaded', async () => {
             document.getElementById('current-date-display').textContent = `วันนี้: ${formatThaiDate(new Date().toISOString())}`;
-            loadPatients();
+            await loadPatients();
             renderDashboard();
             renderPatientTable();
             document.getElementById('form-hn-display').textContent = generateNextHN();
