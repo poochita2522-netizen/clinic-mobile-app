@@ -435,12 +435,12 @@
                     <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                         <div class="relative flex-1">
                             <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-                            <input type="text" id="search-input" oninput="renderPatientTable()" placeholder="ค้นหาประวัติผู้ป่วย (ชื่อ, HN, เบอร์โทร, เลขบัตร, อาการ, โรค)..." class="w-full pl-9 pr-9 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-teal-500 outline-none text-sm">
+                            <input type="text" id="search-input" oninput="patientListPage = 1; renderPatientTable()" placeholder="ค้นหาประวัติผู้ป่วย (ชื่อ, HN, เบอร์โทร, เลขบัตร, อาการ, โรค)..." class="w-full pl-9 pr-9 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-teal-500 outline-none text-sm">
                             <button type="button" id="search-clear-btn" onclick="clearPatientSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-600 text-[10px] flex items-center justify-center transition-colors" title="ล้างคำค้นหา">
                                 <i class="fa-solid fa-xmark"></i>
                             </button>
                         </div>
-                        <select id="filter-right" onchange="renderPatientTable()" class="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-teal-500 outline-none text-sm">
+                        <select id="filter-right" onchange="patientListPage = 1; renderPatientTable()" class="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-teal-500 outline-none text-sm">
                             <option value="">ทุกสิทธิการรักษา</option>
                             <option value="ชำระเงินเอง">ชำระเงินเอง</option>
                             <option value="ประกันสังคม">ประกันสังคม</option>
@@ -477,6 +477,15 @@
                         <div id="patient-table-empty" class="hidden py-12 text-center text-slate-400">
                             <i class="fa-solid fa-users-slash text-4xl mb-2 text-slate-300"></i>
                             <p class="text-sm">ไม่พบรายชื่อผู้ป่วยที่ตรงกับเงื่อนไขการค้นหา</p>
+                        </div>
+                        <!-- Pagination Bar -->
+                        <div id="patient-pagination" class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                            <span id="pagination-info">แสดง 0 - 0 จาก 0 ราย</span>
+                            <div class="flex items-center gap-2">
+                                <button type="button" id="btn-prev-page" onclick="changePatientPage(-1)" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40">← ก่อนหน้า</button>
+                                <span id="pagination-page-label" class="font-medium">หน้า 1 / 1</span>
+                                <button type="button" id="btn-next-page" onclick="changePatientPage(1)" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40">ถัดไป →</button>
+                            </div>
                         </div>
                     </div>
                 </section>
@@ -722,6 +731,76 @@
         let patients = [];
         let activeModalPatientId = null;
         let isSyncing = false;
+        let patientListPage = 1;
+        const PAGE_SIZE = 50;
+
+        // --- Helper: Normalize Thai JSON format to Clinic format ---
+        function normalizePatientArray(rawArr) {
+            if (!Array.isArray(rawArr)) return [];
+            const needsConversion = rawArr.some(item =>
+                item && (!item.hn || !item.fullName) && (
+                    Object.prototype.hasOwnProperty.call(item, 'ชื่อ') ||
+                    Object.prototype.hasOwnProperty.call(item, 'นามสกุล')
+                )
+            );
+            if (!needsConversion) return rawArr;
+
+            const yearShort = String(new Date().getFullYear() + 543).slice(-2);
+            const nowISO = new Date().toISOString();
+            const result = [];
+            let seq = 0;
+
+            rawArr.forEach(item => {
+                if (!item) return;
+                // ถ้าเป็นรูปแบบระบบเดิมอยู่แล้วให้คงไว้
+                if (item.hn && item.fullName) {
+                    result.push(item);
+                    return;
+                }
+                const firstName = String(item['ชื่อ'] || '').replace(/\s+/g, ' ').trim();
+                const lastName = String(item['นามสกุล'] || '').replace(/\s+/g, ' ').trim();
+                if ((!firstName && !lastName) || firstName === 'ไม่มี') return;
+
+                seq++;
+                const fullName = `${firstName} ${lastName}`.trim();
+                const cid = String(item['เลขที่บัตรประชาชน'] || '').trim();
+                const phone = String(item['เบอร์โทร'] || '').trim();
+                const ageRaw = item['อายุ'] !== undefined && item['อายุ'] !== null ? String(item['อายุ']).trim() : '';
+
+                let dob = '';
+                if (ageRaw) {
+                    const yearsNum = parseFloat(ageRaw);
+                    if (!isNaN(yearsNum) && !ageRaw.includes('เดือน')) {
+                        const birthYear = new Date().getFullYear() - Math.floor(yearsNum);
+                        dob = `${birthYear}-01-01`;
+                    }
+                }
+
+                const hn = item['ID']
+                    ? `HN${yearShort}${String(item['ID']).padStart(4, '0')}`
+                    : `HN${yearShort}${String(seq).padStart(4, '0')}`;
+
+                result.push({
+                    id: 'p_imp_' + seq,
+                    hn: hn,
+                    prefix: '',
+                    fullName: fullName,
+                    cid: cid,
+                    dob: dob,
+                    gender: 'อื่นๆ',
+                    bloodGroup: 'ไม่ทราบ',
+                    phone: phone,
+                    right: 'ชำระเงินเอง',
+                    emergency: '',
+                    address: '',
+                    allergy: '',
+                    chronic: ageRaw ? `อายุที่บันทึกไว้: ${ageRaw}` : '',
+                    registeredAt: nowISO,
+                    visits: []
+                });
+            });
+            return result;
+        }
 
         // --- Helper: Format Date to Thai ---
         function formatThaiDate(dateStr, includeTime = false) {
@@ -818,86 +897,6 @@
                             tx: 'Amlodipine 5mg 1x1 pc, Betahistine 16mg 1x3 pc',
                             cost: '450',
                             nextAppointment: `${today}`
-                        },
-                        {
-                            id: 'v100',
-                            datetime: `${y}-${m}-05T10:15`,
-                            cc: 'มาตามนัดรับยาความดันต่อเนื่อง',
-                            bp: '132/84',
-                            pr: '76',
-                            temp: '36.5',
-                            weight: '73.5',
-                            height: '168',
-                            dx: 'Essential Hypertension',
-                            tx: 'Amlodipine 5mg 1x1 pc',
-                            cost: '300',
-                            nextAppointment: ''
-                        }
-                    ]
-                },
-                {
-                    id: 'p2',
-                    hn: `HN${yearShort}0002`,
-                    prefix: 'นางสาว',
-                    fullName: 'กัญญาภัค ศรีวิไล',
-                    cid: '1101400987652',
-                    dob: '1995-11-22',
-                    gender: 'หญิง',
-                    bloodGroup: 'A',
-                    phone: '089-222-3344',
-                    right: 'ชำระเงินเอง',
-                    emergency: 'นายวิชัย ศรีวิไล (บิดา) 089-222-3300',
-                    address: '88/12 หมู่บ้านพระอินทร์ธานี ต.เชียงรากน้อย อ.บางปะอิน จ.พระนครศรีอยุธยา',
-                    allergy: '',
-                    chronic: '',
-                    registeredAt: `${y}-${m}-08T14:20:00`,
-                    visits: [
-                        {
-                            id: 'v201',
-                            datetime: `${today}T10:10`,
-                            cc: 'เจ็บคอ ไอแห้ง มีไข้ต่ำๆ มา 2 วัน',
-                            bp: '116/74',
-                            pr: '88',
-                            temp: '37.8',
-                            weight: '52',
-                            height: '160',
-                            dx: 'Acute Pharyngitis',
-                            tx: 'Paracetamol 500mg, Dextromethorphan, ยาอมแก้เจ็บคอ',
-                            cost: '380',
-                            nextAppointment: ''
-                        }
-                    ]
-                },
-                {
-                    id: 'p3',
-                    hn: `HN${yearShort}0003`,
-                    prefix: 'นาง',
-                    fullName: 'ประนอม ใจเย็น',
-                    cid: '3140100456123',
-                    dob: '1962-02-09',
-                    gender: 'หญิง',
-                    bloodGroup: 'B',
-                    phone: '086-777-8899',
-                    right: 'บัตรทอง 30 บาท',
-                    emergency: 'น.ส.สุภาพร ใจเย็น (บุตรสาว) 086-777-1122',
-                    address: '45 ม.6 ต.พยอม อ.วังน้อย จ.พระนครศรีอยุธยา 13170',
-                    allergy: 'Sulfa (หน้าบวม)',
-                    chronic: 'เบาหวานชนิดที่ 2, ไขมันในเลือดสูง',
-                    registeredAt: `${y}-${m}-10T08:45:00`,
-                    visits: [
-                        {
-                            id: 'v301',
-                            datetime: `${y}-${m}-12T08:50`,
-                            cc: 'ตรวจติดตามระดับน้ำตาลในเลือด',
-                            bp: '128/80',
-                            pr: '72',
-                            temp: '36.5',
-                            weight: '62',
-                            height: '155',
-                            dx: 'DM Type 2, Dyslipidemia',
-                            tx: 'Metformin 500mg 1x2 pc, Simvastatin 20mg 1x1 hs',
-                            cost: '520',
-                            nextAppointment: ''
                         }
                     ]
                 }
@@ -916,7 +915,12 @@
             const raw = localStorage.getItem(STORAGE_KEY);
             if (raw) {
                 try {
-                    patients = JSON.parse(raw);
+                    const parsed = JSON.parse(raw);
+                    const normalized = normalizePatientArray(parsed);
+                    patients = normalized;
+                    if (normalized.length !== parsed.length || (parsed[0] && !parsed[0].hn)) {
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(patients));
+                    }
                 } catch (e) {
                     patients = getSeedData();
                     localStorage.setItem(STORAGE_KEY, JSON.stringify(patients));
@@ -966,7 +970,7 @@
 
                 if (result && result.status === 'success' && Array.isArray(result.patients)) {
                     if (result.patients.length > 0) {
-                        patients = result.patients;
+                        patients = normalizePatientArray(result.patients);
                         localStorage.setItem(STORAGE_KEY, JSON.stringify(patients));
                         renderDashboard();
                         renderPatientTable();
@@ -1114,8 +1118,8 @@
                 } else {
                     recentTbody.innerHTML = allVisits.slice(0, 5).map(({ patient: p, visit: v }) => `
                         <tr class="hover:bg-teal-50/30 transition-colors">
-                            <td class="px-6 py-3 font-heading font-semibold text-teal-700 whitespace-nowrap">${p.hn}</td>
-                            <td class="px-6 py-3 font-medium text-slate-800 whitespace-nowrap">${p.prefix}${p.fullName}</td>
+                            <td class="px-6 py-3 font-heading font-semibold text-teal-700 whitespace-nowrap">${p.hn || '-'}</td>
+                            <td class="px-6 py-3 font-medium text-slate-800 whitespace-nowrap">${p.prefix || ''}${p.fullName || '-'}</td>
                             <td class="px-6 py-3 text-slate-600 max-w-xs truncate">${v.dx || v.cc || '-'}</td>
                             <td class="px-6 py-3 text-slate-500 whitespace-nowrap">${formatThaiDate(v.datetime, true)}</td>
                             <td class="px-6 py-3 text-right whitespace-nowrap">
@@ -1136,8 +1140,8 @@
                     apptContainer.innerHTML = appointmentsToday.map(({ patient: p, visit: v }) => `
                         <div class="p-3 rounded-xl border border-amber-200 bg-amber-50/60 flex items-center justify-between gap-2">
                             <div class="min-w-0">
-                                <p class="font-semibold text-slate-800 text-sm truncate">${p.prefix}${p.fullName}</p>
-                                <p class="text-xs text-slate-500 truncate">${p.hn} • ${v.dx || v.cc || 'ติดตามอาการ'}</p>
+                                <p class="font-semibold text-slate-800 text-sm truncate">${p.prefix || ''}${p.fullName || '-'}</p>
+                                <p class="text-xs text-slate-500 truncate">${p.hn || '-'} • ${v.dx || v.cc || 'ติดตามอาการ'}</p>
                             </div>
                             <button onclick="openPatientModal('${p.id}')" class="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-medium flex-shrink-0 transition-colors">
                                 เปิด OPD
@@ -1196,8 +1200,8 @@
                     <button type="button" onclick="selectGlobalSearchResult('${p.id}')" class="w-full text-left px-4 py-3 hover:bg-teal-50 transition-colors flex items-center justify-between gap-3">
                         <div class="min-w-0">
                             <div class="flex items-center gap-2">
-                                <span class="text-xs font-heading font-bold text-teal-700">${p.hn}</span>
-                                <span class="text-sm font-semibold text-slate-800 truncate">${p.prefix}${p.fullName}</span>
+                                <span class="text-xs font-heading font-bold text-teal-700">${p.hn || '-'}</span>
+                                <span class="text-sm font-semibold text-slate-800 truncate">${p.prefix || ''}${p.fullName || '-'}</span>
                             </div>
                             <div class="text-xs text-slate-500 truncate mt-0.5">
                                 ${p.phone || '-'} • ${latestVisit ? `ล่าสุด: ${latestVisit.dx || latestVisit.cc || '-'}` : 'ยังไม่มีประวัติตรวจ'}
@@ -1229,9 +1233,15 @@
             }
         });
 
-        // --- Render Patient Table ---
+        // --- Render Patient Table (with Pagination) ---
         function clearPatientSearch() {
             document.getElementById('search-input').value = '';
+            patientListPage = 1;
+            renderPatientTable();
+        }
+
+        function changePatientPage(delta) {
+            patientListPage += delta;
             renderPatientTable();
         }
 
@@ -1249,33 +1259,50 @@
 
             const tbody = document.getElementById('patient-table-tbody');
             const emptyState = document.getElementById('patient-table-empty');
+            const paginationBar = document.getElementById('patient-pagination');
 
             if (filtered.length === 0) {
                 tbody.innerHTML = '';
                 emptyState.classList.remove('hidden');
+                if (paginationBar) paginationBar.classList.add('hidden');
                 return;
             }
 
             emptyState.classList.add('hidden');
-            tbody.innerHTML = filtered.map(p => {
+            if (paginationBar) paginationBar.classList.remove('hidden');
+
+            const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+            if (patientListPage < 1) patientListPage = 1;
+            if (patientListPage > totalPages) patientListPage = totalPages;
+
+            const startIdx = (patientListPage - 1) * PAGE_SIZE;
+            const endIdx = Math.min(startIdx + PAGE_SIZE, filtered.length);
+            const pageItems = filtered.slice(startIdx, endIdx);
+
+            document.getElementById('pagination-info').textContent = `แสดง ${startIdx + 1} - ${endIdx} จาก ${filtered.length.toLocaleString()} ราย`;
+            document.getElementById('pagination-page-label').textContent = `หน้า ${patientListPage} / ${totalPages}`;
+            document.getElementById('btn-prev-page').disabled = patientListPage <= 1;
+            document.getElementById('btn-next-page').disabled = patientListPage >= totalPages;
+
+            tbody.innerHTML = pageItems.map(p => {
                 const hasAllergy = p.allergy && p.allergy.trim() !== '' && p.allergy.trim() !== 'ไม่มี';
                 const hasChronic = p.chronic && p.chronic.trim() !== '' && p.chronic.trim() !== 'ไม่มี';
 
                 return `
                     <tr class="hover:bg-teal-50/30 transition-colors">
-                        <td class="px-5 py-3.5 font-heading font-semibold text-teal-700 whitespace-nowrap">${p.hn}</td>
+                        <td class="px-5 py-3.5 font-heading font-semibold text-teal-700 whitespace-nowrap">${p.hn || '-'}</td>
                         <td class="px-5 py-3.5">
-                            <div class="font-semibold text-slate-800">${p.prefix}${p.fullName}</div>
-                            <div class="text-xs text-slate-500">อายุ ${calculateAge(p.dob)} • ${p.gender} • กรุ๊ป ${p.bloodGroup}</div>
+                            <div class="font-semibold text-slate-800">${p.prefix || ''}${p.fullName || '-'}</div>
+                            <div class="text-xs text-slate-500">อายุ ${calculateAge(p.dob)} • ${p.gender || '-'} • กรุ๊ป ${p.bloodGroup || '-'}</div>
                         </td>
-                        <td class="px-5 py-3.5 text-slate-600 whitespace-nowrap">${p.phone}</td>
+                        <td class="px-5 py-3.5 text-slate-600 whitespace-nowrap">${p.phone || '-'}</td>
                         <td class="px-5 py-3.5 whitespace-nowrap">
-                            <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-100">${p.right}</span>
+                            <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-100">${p.right || 'ชำระเงินเอง'}</span>
                         </td>
                         <td class="px-5 py-3.5">
                             <div class="flex flex-col gap-1">
                                 ${hasAllergy ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-100 text-red-700 text-xs font-semibold w-fit"><i class="fa-solid fa-triangle-exclamation text-[10px]"></i>แพ้ยา: ${p.allergy}</span>` : ''}
-                                ${hasChronic ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-orange-100 text-orange-800 text-xs font-medium w-fit">โรคประจำตัว: ${p.chronic}</span>` : ''}
+                                ${hasChronic ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-orange-100 text-orange-800 text-xs font-medium w-fit">${p.chronic}</span>` : ''}
                                 ${(!hasAllergy && !hasChronic) ? `<span class="text-xs text-slate-400">ไม่มีประวัติ</span>` : ''}
                             </div>
                         </td>
@@ -1364,15 +1391,15 @@
             document.getElementById('form-header-title').textContent = `แก้ไขข้อมูลผู้ป่วย (${p.hn})`;
             document.getElementById('form-submit-btn').innerHTML = `<i class="fa-solid fa-check"></i><span>บันทึกการแก้ไข</span>`;
 
-            document.getElementById('p-prefix').value = p.prefix;
-            document.getElementById('p-fullname').value = p.fullName;
-            document.getElementById('p-cid').value = p.cid;
-            document.getElementById('p-dob').value = p.dob;
+            document.getElementById('p-prefix').value = p.prefix || 'นาย';
+            document.getElementById('p-fullname').value = p.fullName || '';
+            document.getElementById('p-cid').value = p.cid || '';
+            document.getElementById('p-dob').value = p.dob || '';
             calculateAgeDisplay();
-            document.getElementById('p-gender').value = p.gender;
-            document.getElementById('p-blood').value = p.bloodGroup;
-            document.getElementById('p-phone').value = p.phone;
-            document.getElementById('p-right').value = p.right;
+            document.getElementById('p-gender').value = p.gender || 'ชาย';
+            document.getElementById('p-blood').value = p.bloodGroup || 'ไม่ทราบ';
+            document.getElementById('p-phone').value = p.phone || '';
+            document.getElementById('p-right').value = p.right || 'ชำระเงินเอง';
             document.getElementById('p-emergency').value = p.emergency || '';
             document.getElementById('p-address').value = p.address || '';
             document.getElementById('p-allergy').value = p.allergy || '';
@@ -1383,7 +1410,7 @@
         function promptDeletePatient(id) {
             const p = patients.find(item => item.id === id);
             if (!p) return;
-            document.getElementById('delete-modal-text').textContent = `ต้องการลบข้อมูลของ ${p.prefix}${p.fullName} (${p.hn}) และประวัติการรักษาทั้งหมดใช่หรือไม่?`;
+            document.getElementById('delete-modal-text').textContent = `ต้องการลบข้อมูลของ ${p.prefix || ''}${p.fullName || ''} (${p.hn || ''}) และประวัติการรักษาทั้งหมดใช่หรือไม่?`;
             const confirmBtn = document.getElementById('confirm-delete-btn');
             confirmBtn.onclick = () => {
                 patients = patients.filter(item => item.id !== id);
@@ -1450,8 +1477,8 @@
                 return `
                     <tr class="hover:bg-teal-50/40 transition-colors">
                         <td class="px-4 py-3 text-slate-600 whitespace-nowrap font-medium">${timePart}</td>
-                        <td class="px-4 py-3 font-heading font-semibold text-teal-700 whitespace-nowrap">${p.hn}</td>
-                        <td class="px-4 py-3 font-medium text-slate-800 whitespace-nowrap">${p.prefix}${p.fullName}</td>
+                        <td class="px-4 py-3 font-heading font-semibold text-teal-700 whitespace-nowrap">${p.hn || '-'}</td>
+                        <td class="px-4 py-3 font-medium text-slate-800 whitespace-nowrap">${p.prefix || ''}${p.fullName || '-'}</td>
                         <td class="px-4 py-3 text-slate-600 max-w-xs truncate">${v.dx || v.cc || '-'}</td>
                         <td class="px-4 py-3 text-right whitespace-nowrap text-emerald-700 font-medium">
                             ${v.cost !== '' && v.cost !== undefined ? `${Number(v.cost).toLocaleString()} บาท` : '-'}
@@ -1472,13 +1499,13 @@
             if (!p) return;
             activeModalPatientId = id;
 
-            document.getElementById('modal-p-name').textContent = `${p.prefix}${p.fullName}`;
-            document.getElementById('modal-p-hn').textContent = p.hn;
-            document.getElementById('modal-p-meta').textContent = `อายุ ${calculateAge(p.dob)} • เพศ${p.gender} • วันเกิด ${formatThaiDate(p.dob)}`;
-            document.getElementById('modal-p-cid').textContent = p.cid;
-            document.getElementById('modal-p-phone').textContent = p.phone;
-            document.getElementById('modal-p-right').textContent = p.right;
-            document.getElementById('modal-p-blood').textContent = p.bloodGroup;
+            document.getElementById('modal-p-name').textContent = `${p.prefix || ''}${p.fullName || '-'}`;
+            document.getElementById('modal-p-hn').textContent = p.hn || '-';
+            document.getElementById('modal-p-meta').textContent = `อายุ ${calculateAge(p.dob)} • เพศ${p.gender || '-'} • วันเกิด ${formatThaiDate(p.dob)}`;
+            document.getElementById('modal-p-cid').textContent = p.cid || '-';
+            document.getElementById('modal-p-phone').textContent = p.phone || '-';
+            document.getElementById('modal-p-right').textContent = p.right || 'ชำระเงินเอง';
+            document.getElementById('modal-p-blood').textContent = p.bloodGroup || '-';
             document.getElementById('modal-p-address').textContent = p.address || '-';
             document.getElementById('modal-p-emergency').textContent = p.emergency || '-';
 
@@ -1497,7 +1524,7 @@
                     allergyEl.classList.add('hidden');
                 }
                 if (hasChronic) {
-                    chronicEl.textContent = `🩺 โรคประจำตัว: ${p.chronic}`;
+                    chronicEl.textContent = `🩺 หมายเหตุ / โรคประจำตัว: ${p.chronic}`;
                     chronicEl.classList.remove('hidden');
                 } else {
                     chronicEl.classList.add('hidden');
@@ -1752,7 +1779,7 @@
                     </div>
 
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 14px; margin-bottom: 16px;">
-                        <div><strong>ชื่อ-นามสกุล:</strong> ${p.prefix}${p.fullName}</div>
+                        <div><strong>ชื่อ-นามสกุล:</strong> ${p.prefix || ''}${p.fullName}</div>
                         <div><strong>อายุ / เพศ:</strong> ${calculateAge(p.dob)} / ${p.gender}</div>
                         <div><strong>เลขบัตรประชาชน:</strong> ${p.cid}</div>
                         <div><strong>กรุ๊ปเลือด:</strong> ${p.bloodGroup}</div>
@@ -1855,13 +1882,16 @@
                         showToast('รูปแบบไฟล์ JSON ไม่ถูกต้อง', 'error');
                         return;
                     }
-                    patients = importedData;
+
+                    patients = normalizePatientArray(importedData);
+                    patientListPage = 1;
                     savePatients();
                     renderDashboard();
                     renderPatientTable();
                     document.getElementById('form-hn-display').textContent = generateNextHN();
-                    showToast(`นำเข้าข้อมูลสำเร็จ (${patients.length} ราย)`);
+                    showToast(`นำเข้าข้อมูลสำเร็จ (${patients.length.toLocaleString()} ราย)`);
                 } catch (err) {
+                    console.error(err);
                     showToast('ไม่สามารถอ่านไฟล์ JSON ได้', 'error');
                 } finally {
                     event.target.value = '';
