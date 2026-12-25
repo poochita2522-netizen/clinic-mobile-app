@@ -12,6 +12,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- Font Awesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- SheetJS for Excel (.xlsx / .xls / .csv) Import -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     
     <script>
         tailwind.config = {
@@ -140,11 +142,11 @@
                         <i class="fa-solid fa-download w-5 text-center text-blue-600"></i>
                         <span>สำรองข้อมูล (JSON)</span>
                     </button>
-                    <button onclick="document.getElementById('import-json-input').click()" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl font-medium text-sm text-amber-800 bg-amber-50 hover:bg-amber-100 transition-colors">
-                        <i class="fa-solid fa-upload w-5 text-center text-amber-600"></i>
-                        <span>นำเข้าข้อมูล (JSON)</span>
+                    <button onclick="document.getElementById('import-excel-input').click()" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl font-medium text-sm text-amber-800 bg-amber-50 hover:bg-amber-100 transition-colors">
+                        <i class="fa-solid fa-file-import w-5 text-center text-amber-600"></i>
+                        <span>นำเข้าข้อมูล (Excel/CSV)</span>
                     </button>
-                    <input type="file" id="import-json-input" accept=".json" onchange="importFromJSON(event)" class="hidden">
+                    <input type="file" id="import-excel-input" accept=".xlsx,.xls,.csv,.json" onchange="importFromExcel(event)" class="hidden">
                 </div>
 
                 <div class="pt-4 mt-4 border-t border-slate-100 space-y-1.5">
@@ -932,7 +934,12 @@
         }
 
         function savePatients() {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(patients));
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(patients));
+            } catch (err) {
+                console.warn('localStorage เต็มหรือบันทึกไม่ได้:', err);
+                showToast('ข้อมูลมีขนาดใหญ่มาก เกินพื้นที่จัดเก็บในเบราว์เซอร์ (กำลังแสดงผลเฉพาะรอบนี้)', 'info');
+            }
             pushToGoogleSheets();
         }
 
@@ -1781,92 +1788,200 @@
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 14px; margin-bottom: 16px;">
                         <div><strong>ชื่อ-นามสกุล:</strong> ${p.prefix || ''}${p.fullName}</div>
                         <div><strong>อายุ / เพศ:</strong> ${calculateAge(p.dob)} / ${p.gender}</div>
-                        <div><strong>เลขบัตรประชาชน:</strong> ${p.cid}</div>
-                        <div><strong>กรุ๊ปเลือด:</strong> ${p.bloodGroup}</div>
-                        <div><strong>เบอร์โทรศัพท์:</strong> ${p.phone}</div>
-                        <div><strong>สิทธิการรักษา:</strong> ${p.right}</div>
+                        <div><strong>เลขบัตรประชาชน:</strong> ${p.cid || '-'}</div>
+                        <div><strong>เบอร์โทรศัพท์:</strong> ${p.phone || '-'}</div>
+                        <div><strong>สิทธิการรักษา:</strong> ${p.right || 'ชำระเงินเอง'}</div>
+                        <div><strong>กรุ๊ปเลือด:</strong> ${p.bloodGroup || '-'}</div>
+                        <div style="grid-column: span 2;"><strong>ที่อยู่:</strong> ${p.address || '-'}</div>
+                        <div style="grid-column: span 2;"><strong>ผู้ติดต่อฉุกเฉิน:</strong> ${p.emergency || '-'}</div>
                     </div>
 
-                    ${(p.allergy || p.chronic) ? `
-                        <div style="background: #fef2f2; border: 1px solid #f87171; border-radius: 8px; padding: 10px; margin-bottom: 16px; color: #991b1b; font-size: 13px;">
-                            ${p.allergy ? `<div><strong>แพ้ยา:</strong> ${p.allergy}</div>` : ''}
-                            ${p.chronic ? `<div><strong>โรคประจำตัว:</strong> ${p.chronic}</div>` : ''}
+                    ${(p.allergy && p.allergy !== 'ไม่มี') || (p.chronic && p.chronic !== 'ไม่มี') ? `
+                        <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 10px; margin-bottom: 16px; font-size: 13px;">
+                            ${p.allergy ? `<div style="color: #b91c1c; font-weight: bold;">⚠️ ประวัติแพ้ยา: ${p.allergy}</div>` : ''}
+                            ${p.chronic ? `<div style="color: #c2410c;">🩺 โรคประจำตัว/หมายเหตุ: ${p.chronic}</div>` : ''}
                         </div>
                     ` : ''}
 
                     ${latestVisit ? `
-                        <div style="border-top: 1px dashed #cbd5e1; padding-top: 12px; font-size: 13px;">
-                            <h3 style="font-size: 15px; font-weight: bold; margin: 0 0 8px 0; color: #0f766e;">การตรวจรักษาล่าสุด (${formatThaiDate(latestVisit.datetime, true)})</h3>
-                            <p style="margin: 4px 0;"><strong>อาการสำคัญ:</strong> ${latestVisit.cc}</p>
-                            <p style="margin: 4px 0;"><strong>สัญญาณชีพ:</strong> BP ${latestVisit.bp || '-'} | PR ${latestVisit.pr || '-'} | Temp ${latestVisit.temp || '-'} °C | นน. ${latestVisit.weight || '-'} kg</p>
-                            <p style="margin: 4px 0;"><strong>การวินิจฉัย:</strong> ${latestVisit.dx}</p>
-                            <p style="margin: 4px 0;"><strong>การรักษา/ยา:</strong> ${latestVisit.tx}</p>
-                            ${latestVisit.nextAppointment ? `<p style="margin: 6px 0 0 0;"><strong>วันนัดครั้งถัดไป:</strong> ${formatThaiDate(latestVisit.nextAppointment)}</p>` : ''}
+                        <div style="border-top: 1px dashed #cbd5e1; padding-top: 14px; font-size: 13px;">
+                            <h3 style="margin: 0 0 8px 0; color: #0f766e;">ประวัติการตรวจล่าสุด (${formatThaiDate(latestVisit.datetime, true)})</h3>
+                            <p style="margin: 4px 0;"><strong>อาการสำคัญ (CC):</strong> ${latestVisit.cc || '-'}</p>
+                            <p style="margin: 4px 0;"><strong>สัญญาณชีพ:</strong> BP ${latestVisit.bp || '-'} | PR ${latestVisit.pr || '-'} | Temp ${latestVisit.temp || '-'} | นน. ${latestVisit.weight || '-'} kg | สส. ${latestVisit.height || '-'} cm</p>
+                            <p style="margin: 4px 0;"><strong>วินิจฉัย (Dx):</strong> ${latestVisit.dx || '-'}</p>
+                            <p style="margin: 4px 0;"><strong>การรักษา/ยา (Tx):</strong> ${latestVisit.tx || '-'}</p>
+                            ${latestVisit.cost ? `<p style="margin: 4px 0;"><strong>ค่ารักษา:</strong> ${Number(latestVisit.cost).toLocaleString()} บาท</p>` : ''}
+                            ${latestVisit.nextAppointment ? `<p style="margin: 4px 0;"><strong>นัดครั้งถัดไป:</strong> ${formatThaiDate(latestVisit.nextAppointment)}</p>` : ''}
                         </div>
                     ` : ''}
 
-                    <div style="margin-top: 24px; font-size: 11px; color: #94a3b8; text-align: center;">
-                        พิมพ์เมื่อ ${formatThaiDate(new Date().toISOString(), true)} • ระบบทะเบียนคนไข้ คลินิกเวชกรรมพระอินทร์ราชา
+                    <div style="margin-top: 24px; padding-top: 10px; border-top: 1px solid #e2e8f0; text-align: center; font-size: 11px; color: #64748b;">
+                        พิมพ์เมื่อ: ${formatThaiDate(new Date().toISOString(), true)} • ระบบทะเบียนคนไข้ คลินิกเวชกรรมพระอินทร์ราชา
                     </div>
                 </div>
             `;
+
             window.print();
         }
 
-        // --- Export CSV (UTF-8 BOM for Thai Excel) ---
+        // --- Export CSV (Excel Compatible) ---
         function exportToCSV() {
-            const headers = ['HN', 'คำนำหน้า', 'ชื่อ-นามสกุล', 'เลขบัตรประชาชน', 'วันเกิด', 'อายุ', 'เพศ', 'กรุ๊ปเลือด', 'เบอร์โทรศัพท์', 'สิทธิการรักษา', 'ประวัติแพ้ยา', 'โรคประจำตัว', 'ผู้ติดต่อฉุกเฉิน', 'ที่อยู่', 'จำนวนครั้งที่มาตรวจ'];
-            const escapeCSV = (val) => `"${String(val || '').replace(/"/g, '""')}"`;
-
+            const headers = ['HN', 'คำนำหน้า', 'ชื่อ-นามสกุล', 'เลขบัตรประชาชน', 'วันเกิด', 'เพศ', 'กรุ๊ปเลือด', 'เบอร์โทรศัพท์', 'สิทธิการรักษา', 'ประวัติแพ้ยา', 'โรคประจำตัว', 'ผู้ติดต่อฉุกเฉิน', 'ที่อยู่', 'จำนวนครั้งที่มาตรวจ'];
             const rows = patients.map(p => [
-                p.hn,
-                p.prefix,
-                p.fullName,
-                `'${p.cid}`,
-                p.dob,
-                calculateAge(p.dob),
-                p.gender,
-                p.bloodGroup,
-                `'${p.phone}`,
-                p.right,
-                p.allergy || 'ไม่มี',
-                p.chronic || 'ไม่มี',
-                p.emergency || '-',
-                p.address || '-',
+                p.hn || '',
+                p.prefix || '',
+                p.fullName || '',
+                p.cid ? `'${p.cid}` : '',
+                p.dob || '',
+                p.gender || '',
+                p.bloodGroup || '',
+                p.phone ? `'${p.phone}` : '',
+                p.right || '',
+                p.allergy || '',
+                p.chronic || '',
+                p.emergency || '',
+                (p.address || '').replace(/[\r\n]+/g, ' '),
                 (p.visits || []).length
-            ].map(escapeCSV).join(','));
+            ].map(val => `"${String(val).replace(/"/g, '""')}"`).join(','));
 
-            const csvContent = '\uFEFF' + [headers.map(escapeCSV).join(','), ...rows].join('\n');
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
             const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
             const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = `ทะเบียนคนไข้_คลินิกพระอินทร์ราชา_${getTodayISO()}.csv`;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `ทะเบียนคนไข้_พระอินทร์ราชา_${getTodayISO()}.csv`;
+            a.click();
             URL.revokeObjectURL(url);
-
-            showToast('ส่งออกไฟล์ CSV (รองรับ Excel ภาษาไทย) สำเร็จ');
+            showToast('ส่งออกไฟล์ CSV (Excel) เรียบร้อยแล้ว');
         }
 
-        // --- Export JSON ---
+        // --- Export JSON Backup ---
         function exportToJSON() {
-            try {
-                const jsonContent = JSON.stringify(patients, null, 2);
-                const blob = new Blob([jsonContent], { type: 'application/json;charset=utf-8;' });
-                const url = URL.createObjectURL(blob);
-                const link = document.createElement('a');
-                link.href = url;
-                link.download = `clinic_backup_${getTodayISO()}.json`;
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
-                URL.revokeObjectURL(url);
-                showToast('สำรองข้อมูลไฟล์ JSON สำเร็จ');
-            } catch (err) {
-                showToast('เกิดข้อผิดพลาดในการสำรองข้อมูล', 'error');
+            const jsonStr = JSON.stringify(patients, null, 2);
+            const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `backup_พระอินทร์ราชา_${getTodayISO()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('สำรองข้อมูล JSON เรียบร้อยแล้ว');
+        }
+
+        // --- Import Excel / CSV / JSON ---
+        function importFromExcel(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const ext = file.name.split('.').pop().toLowerCase();
+
+            // กรณีผู้ใช้เลือกไฟล์ .json เดิม
+            if (ext === 'json') {
+                importFromJSON(event);
+                return;
             }
+
+            if (typeof XLSX === 'undefined') {
+                showToast('ไม่สามารถโหลดตัวอ่านไฟล์ Excel ได้ กรุณาตรวจสอบอินเทอร์เน็ต', 'error');
+                event.target.value = '';
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const firstSheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[firstSheetName];
+                    const rows = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
+
+                    if (!Array.isArray(rows) || rows.length === 0) {
+                        showToast('ไม่พบข้อมูลในไฟล์ Excel นี้', 'error');
+                        return;
+                    }
+
+                    const yearShort = String(new Date().getFullYear() + 543).slice(-2);
+                    const nowISO = new Date().toISOString();
+                    const importedPatients = [];
+                    let seq = 0;
+
+                    rows.forEach(row => {
+                        // ดึงค่าแบบยืดหยุ่น รองรับทั้งหัวตารางไฟล์พระอินทร์ราชา และหัวตารางที่ส่งออกจากระบบ
+                        const getVal = (keys) => {
+                            for (const k of keys) {
+                                if (row[k] !== undefined && row[k] !== null && String(row[k]).trim() !== '') {
+                                    return String(row[k]).trim();
+                                }
+                            }
+                            return '';
+                        };
+
+                        const firstName = getVal(['ชื่อ', 'First Name', 'firstName']).replace(/\s+/g, ' ').trim();
+                        const lastName = getVal(['นามสกุล', 'Last Name', 'lastName']).replace(/\s+/g, ' ').trim();
+                        const combinedName = getVal(['ชื่อ-นามสกุล', 'ชื่อ - นามสกุล', 'fullName', 'ชื่อสกุล']).replace(/\s+/g, ' ').trim();
+                        const fullName = combinedName || `${firstName} ${lastName}`.trim();
+
+                        if (!fullName || fullName === 'ไม่มี') return;
+
+                        seq++;
+                        const rawId = getVal(['ID', 'id', 'ลำดับ']);
+                        const existingHN = getVal(['HN', 'hn']);
+                        const hn = existingHN || (rawId ? `HN${yearShort}${String(rawId).padStart(4, '0')}` : `HN${yearShort}${String(seq).padStart(4, '0')}`);
+
+                        const cid = getVal(['เลขที่บัตรประชาชน', 'เลขบัตรประชาชน', 'cid', 'CID']).replace(/^'/, '');
+                        const phone = getVal(['เบอร์โทร', 'เบอร์โทรศัพท์', 'phone', 'โทร']).replace(/^'/, '');
+                        const ageRaw = getVal(['อายุ', 'age']);
+                        let dob = getVal(['วันเกิด', 'dob']);
+
+                        if (!dob && ageRaw) {
+                            const yearsNum = parseFloat(ageRaw);
+                            if (!isNaN(yearsNum) && !ageRaw.includes('เดือน')) {
+                                const birthYear = new Date().getFullYear() - Math.floor(yearsNum);
+                                dob = `${birthYear}-01-01`;
+                            }
+                        }
+
+                        importedPatients.push({
+                            id: 'p_xls_' + seq + '_' + Date.now(),
+                            hn: hn,
+                            prefix: getVal(['คำนำหน้า', 'prefix']),
+                            fullName: fullName,
+                            cid: cid,
+                            dob: dob,
+                            gender: getVal(['เพศ', 'gender']) || 'อื่นๆ',
+                            bloodGroup: getVal(['กรุ๊ปเลือด', 'bloodGroup']) || 'ไม่ทราบ',
+                            phone: phone,
+                            right: getVal(['สิทธิการรักษา', 'สิทธิ', 'right']) || 'ชำระเงินเอง',
+                            emergency: getVal(['ผู้ติดต่อฉุกเฉิน', 'emergency']),
+                            address: getVal(['ที่อยู่', 'address']),
+                            allergy: getVal(['ประวัติแพ้ยา', 'แพ้ยา', 'allergy']),
+                            chronic: getVal(['โรคประจำตัว', 'chronic']) || (ageRaw ? `อายุที่บันทึกไว้: ${ageRaw}` : ''),
+                            registeredAt: nowISO,
+                            visits: []
+                        });
+                    });
+
+                    if (importedPatients.length === 0) {
+                        showToast('ไม่พบรายชื่อผู้ป่วยที่ใช้งานได้ในไฟล์ Excel นี้', 'error');
+                        return;
+                    }
+
+                    patients = importedPatients;
+                    patientListPage = 1;
+                    savePatients();
+                    renderDashboard();
+                    renderPatientTable();
+                    document.getElementById('form-hn-display').textContent = generateNextHN();
+                    showToast(`นำเข้าจากไฟล์ Excel สำเร็จ (${patients.length.toLocaleString()} ราย)`);
+                } catch (err) {
+                    console.error('Excel import error:', err);
+                    showToast('อ่านไฟล์ Excel ไม่สำเร็จ: ' + (err.message || err), 'error');
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsArrayBuffer(file);
         }
 
         // --- Import JSON ---
@@ -1877,13 +1992,18 @@
             const reader = new FileReader();
             reader.onload = function(e) {
                 try {
-                    let rawText = String(e.target.result || '').replace(/^\uFEFF/, '').trim();
+                    // ล้าง BOM และอักขระควบคุมที่ทำให้ JSON.parse พัง
+                    let rawText = String(e.target.result || '')
+                        .replace(/^\uFEFF/, '')
+                        .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, ' ')
+                        .trim();
+
                     let importedData = null;
 
                     try {
                         importedData = JSON.parse(rawText);
                     } catch (parseErr) {
-                        // กรณีไฟล์ JSON ถูกตัดจบหรือมีลูกน้ำเกิน ให้กู้คืนข้อมูลทีละรายการ {...}
+                        // กู้คืนกรณีลูกน้ำเกิน หรือถูกตัดจบกลางคัน
                         const fixedText = rawText.replace(/,\s*([}\]])/g, '$1');
                         try {
                             importedData = JSON.parse(fixedText);
@@ -1892,13 +2012,15 @@
                             const objMatches = rawText.match(/\{[^{}]*\}/g) || [];
                             objMatches.forEach(chunk => {
                                 try {
-                                    recovered.push(JSON.parse(chunk));
+                                    const cleanChunk = chunk.replace(/,\s*}/g, '}');
+                                    recovered.push(JSON.parse(cleanChunk));
                                 } catch (_) {}
                             });
                             if (recovered.length > 0) {
                                 importedData = recovered;
                             } else {
-                                throw parseErr;
+                                showToast('อ่านไฟล์ JSON ไม่ได้: ' + parseErr.message, 'error');
+                                return;
                             }
                         }
                     }
@@ -1907,12 +2029,18 @@
                         if (importedData && Array.isArray(importedData.patients)) {
                             importedData = importedData.patients;
                         } else {
-                            showToast('รูปแบบไฟล์ JSON ไม่ถูกต้อง', 'error');
+                            showToast('รูปแบบไฟล์ JSON ไม่ถูกต้อง (ไม่ใช่รายการข้อมูล)', 'error');
                             return;
                         }
                     }
 
-                    patients = normalizePatientArray(importedData);
+                    const normalized = normalizePatientArray(importedData);
+                    if (normalized.length === 0) {
+                        showToast('ไม่พบรายชื่อผู้ป่วยที่ใช้งานได้ในไฟล์นี้', 'error');
+                        return;
+                    }
+
+                    patients = normalized;
                     patientListPage = 1;
                     savePatients();
                     renderDashboard();
@@ -1920,13 +2048,13 @@
                     document.getElementById('form-hn-display').textContent = generateNextHN();
                     showToast(`นำเข้าข้อมูลสำเร็จ (${patients.length.toLocaleString()} ราย)`);
                 } catch (err) {
-                    console.error(err);
-                    showToast('ไม่สามารถอ่านไฟล์ JSON ได้', 'error');
+                    console.error('Import error:', err);
+                    showToast('เกิดข้อผิดพลาดในการนำเข้า: ' + (err.message || err), 'error');
                 } finally {
                     event.target.value = '';
                 }
             };
-            reader.readAsText(file);
+            reader.readAsText(file, 'UTF-8');
         }
 
         // --- Initialization ---
