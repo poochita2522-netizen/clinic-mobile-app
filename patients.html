@@ -796,7 +796,7 @@
                     emergency: '',
                     address: '',
                     allergy: '',
-                    chronic: ageRaw ? `อายุที่บันทึกไว้: ${ageRaw}` : '',
+                    chronic: '',
                     registeredAt: nowISO,
                     visits: []
                 });
@@ -919,8 +919,16 @@
                 try {
                     const parsed = JSON.parse(raw);
                     const normalized = normalizePatientArray(parsed);
+                    let cleaned = false;
+                    // ล้างข้อความ "อายุที่บันทึกไว้: ..." ออกจากช่องโรคประจำตัวอัตโนมัติ
+                    normalized.forEach(p => {
+                        if (p && typeof p.chronic === 'string' && p.chronic.startsWith('อายุที่บันทึกไว้:')) {
+                            p.chronic = '';
+                            cleaned = true;
+                        }
+                    });
                     patients = normalized;
-                    if (normalized.length !== parsed.length || (parsed[0] && !parsed[0].hn)) {
+                    if (cleaned || normalized.length !== parsed.length || (parsed[0] && !parsed[0].hn)) {
                         localStorage.setItem(STORAGE_KEY, JSON.stringify(patients));
                     }
                 } catch (e) {
@@ -1956,7 +1964,7 @@
                             emergency: getVal(['ผู้ติดต่อฉุกเฉิน', 'emergency']),
                             address: getVal(['ที่อยู่', 'address']),
                             allergy: getVal(['ประวัติแพ้ยา', 'แพ้ยา', 'allergy']),
-                            chronic: getVal(['โรคประจำตัว', 'chronic']) || (ageRaw ? `อายุที่บันทึกไว้: ${ageRaw}` : ''),
+                            chronic: getVal(['โรคประจำตัว', 'chronic']),
                             registeredAt: nowISO,
                             visits: []
                         });
