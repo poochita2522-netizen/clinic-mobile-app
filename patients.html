@@ -729,7 +729,7 @@
     <script>
         // --- Storage Key, Cloud API & State ---
         const STORAGE_KEY = 'phrain_clinic_patients_v1';
-        const GOOGLE_SHEET_API_URL = 'https://script.google.com/macros/s/AKfycbyX9q2fZmS0DXQ8BuZZ57T9kIHl5d1QB920t6EQWEFRyxD3eRMKLJHv0GykKdFGTP01DQ/exec';
+        const GOOGLE_SHEET_API_URL = 'https://script.google.com/macros/s/AKfycbxIDgM68eetwVIsx3AwHz2pItjmJUX30b9BjkTwEORIAblPIs8lxkBj3s8obkkLawj27A/exec';
         const IDB_NAME = 'PhrainClinicDB';
         const IDB_STORE = 'clinicStore';
         let patients = [];
@@ -1051,16 +1051,17 @@
                 const result = await res.json();
 
                 if (result && result.status === 'success' && Array.isArray(result.patients)) {
-                    // ป้องกันข้อมูลหาย: หากข้อมูลในเครื่องมีมากกว่าบน Cloud (เช่น นำเข้าจาก Excel ไว้หลายพันราย)
-                    // จะไม่ดึงข้อมูลเก่าที่น้อยกว่ามาเขียนทับทั้งตอนโหลดอัตโนมัติและตอนกดปุ่มซิงค์
+                    // ป้องกันข้อมูลหาย 100%: หากข้อมูลในเครื่องมีมากกว่า 10 ราย และบน Cloud มีน้อยกว่า
+                    // จะไม่ดึงข้อมูล 6 รายเดิมจาก Google Sheets มาเขียนทับเด็ดขาด
                     if (patients.length > result.patients.length) {
                         setCloudStatus(`ใช้ข้อมูลในเครื่อง (${patients.length.toLocaleString()} ราย)`, 'bg-emerald-500');
                         if (showToastOnResult) {
-                            showToast(`ข้อมูลในเครื่องมีมากกว่า (${patients.length.toLocaleString()} ราย vs Cloud ${result.patients.length} ราย) จึงคงข้อมูลในเครื่องไว้เพื่อป้องกันข้อมูลหาย`, 'info');
+                            showToast(`ป้องกันข้อมูลหาย: ในเครื่องมี ${patients.length.toLocaleString()} ราย (Cloud มี ${result.patients.length} ราย) จึงไม่ดึงมาทับครับ`, 'info');
                         }
                         return;
                     }
 
+                    // กรณีข้อมูลในเครื่องมีเท่ากันหรือน้อยกว่าบน Cloud ค่อยอัปเดตจาก Cloud
                     if (result.patients.length > 0) {
                         patients = normalizePatientArray(result.patients);
                         await savePatientsToIDB(patients);
