@@ -1,0 +1,1884 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบทะเบียนคนไข้ - คลินิกเวชกรรมพระอินทร์ราชา</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Prompt & Sarabun -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Sarabun', 'sans-serif'],
+                        heading: ['Prompt', 'sans-serif'],
+                    },
+                    colors: {
+                        medical: {
+                            50: '#f0fdfa',
+                            100: '#ccfbf1',
+                            200: '#99f6e4',
+                            500: '#14b8a6',
+                            600: '#0d9488',
+                            700: '#0f766e',
+                            800: '#115e59',
+                            900: '#134e4a',
+                        },
+                        clinicblue: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background-color: #f4f7f9;
+        }
+        h1, h2, h3, h4, h5, .font-heading {
+            font-family: 'Prompt', sans-serif;
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* Print Styles */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #print-area, #print-area * {
+                visibility: visible;
+            }
+            #print-area {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                background: white !important;
+                padding: 20px;
+                box-shadow: none !important;
+                border: none !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-teal-200 selection:text-teal-900">
+
+    <!-- Main Layout Container -->
+    <div class="min-h-screen flex flex-col lg:flex-row">
+        
+        <!-- Sidebar Navigation (Desktop & Tablet Landscape) -->
+        <aside class="w-full lg:w-64 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex-shrink-0 flex flex-col shadow-sm z-20 no-print">
+            <!-- Brand Header -->
+            <div class="p-4 lg:p-6 border-b border-slate-100 flex items-center justify-between lg:justify-start gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-teal-500 to-blue-600 flex items-center justify-center text-white shadow-md shadow-teal-500/20">
+                        <i class="fa-solid fa-hospital-user text-xl"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-heading font-bold text-slate-800 text-base leading-tight">คลินิกเวชกรรม</h1>
+                        <p class="font-heading font-semibold text-teal-600 text-sm leading-tight">พระอินทร์ราชา</p>
+                    </div>
+                </div>
+                <!-- Mobile Menu Toggle -->
+                <button id="mobile-menu-btn" onclick="toggleMobileMenu()" class="lg:hidden p-2 rounded-lg text-slate-500 hover:bg-slate-100">
+                    <i class="fa-solid fa-bars text-xl"></i>
+                </button>
+            </div>
+
+            <!-- Navigation Links -->
+            <nav id="sidebar-nav" class="hidden lg:flex flex-col flex-1 p-4 space-y-1.5 overflow-y-auto">
+                <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-all text-left bg-teal-50 text-teal-700 border border-teal-100">
+                    <i class="fa-solid fa-chart-pie w-5 text-center text-teal-600"></i>
+                    <span>หน้าหลัก / แดชบอร์ด</span>
+                </button>
+                <button onclick="switchTab('register')" data-tab="register" class="nav-btn flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-all text-left text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent">
+                    <i class="fa-solid fa-user-plus w-5 text-center"></i>
+                    <span>ลงทะเบียนคนไข้ใหม่</span>
+                </button>
+                <button onclick="switchTab('patients')" data-tab="patients" class="nav-btn flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-all text-left text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent">
+                    <i class="fa-solid fa-users w-5 text-center"></i>
+                    <span>รายชื่อผู้ป่วยทั้งหมด</span>
+                </button>
+
+                <div class="pt-4 mt-4 border-t border-slate-100 space-y-1.5">
+                    <p class="px-4 text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">เครื่องมือข้อมูล</p>
+                    <button onclick="exportToCSV()" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl font-medium text-sm text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition-colors">
+                        <i class="fa-solid fa-file-excel w-5 text-center text-emerald-600"></i>
+                        <span>ส่งออกข้อมูล (CSV/Excel)</span>
+                    </button>
+                    <button onclick="exportToJSON()" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl font-medium text-sm text-blue-700 bg-blue-50 hover:bg-blue-100 transition-colors">
+                        <i class="fa-solid fa-download w-5 text-center text-blue-600"></i>
+                        <span>สำรองข้อมูล (JSON)</span>
+                    </button>
+                    <button onclick="document.getElementById('import-json-input').click()" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl font-medium text-sm text-amber-800 bg-amber-50 hover:bg-amber-100 transition-colors">
+                        <i class="fa-solid fa-upload w-5 text-center text-amber-600"></i>
+                        <span>นำเข้าข้อมูล (JSON)</span>
+                    </button>
+                    <input type="file" id="import-json-input" accept=".json" onchange="importFromJSON(event)" class="hidden">
+                </div>
+
+                <div class="pt-4 mt-4 border-t border-slate-100 space-y-1.5">
+                    <p class="px-4 text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">แอปมือถือ</p>
+                    <a href="https://poochita2522-netizen.github.io/clinic-mobile-app/" target="_blank" rel="noopener noreferrer" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl font-medium text-sm text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 transition-colors">
+                        <i class="fa-solid fa-mobile-screen-button w-5 text-center text-teal-600"></i>
+                        <span class="flex-1 truncate">เปิด Clinic Mobile App</span>
+                        <i class="fa-solid fa-arrow-up-right-from-square text-[11px] text-teal-500"></i>
+                    </a>
+                    <button type="button" onclick="syncFromGoogleSheets(true)" id="manual-sync-btn" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl font-medium text-sm text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 transition-colors">
+                        <i id="manual-sync-icon" class="fa-solid fa-rotate w-5 text-center text-indigo-600"></i>
+                        <span>ซิงค์ข้อมูล Google Sheets</span>
+                    </button>
+                </div>
+            </nav>
+
+            <!-- Sidebar Footer -->
+            <div class="hidden lg:block p-4 border-t border-slate-100 bg-slate-50/50">
+                <div class="flex items-center gap-2 text-xs text-slate-600">
+                    <span id="cloud-status-dot" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span id="cloud-status-text">เชื่อมต่อ Google Sheets พร้อมใช้งาน</span>
+                </div>
+                <p id="current-date-display" class="text-xs text-slate-400 mt-1"></p>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 flex flex-col min-w-0 overflow-hidden no-print">
+            
+            <!-- Top Bar -->
+            <header class="bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 sticky top-0 z-10">
+                <div>
+                    <h2 id="page-title" class="font-heading text-xl font-bold text-slate-800">หน้าหลัก / แดชบอร์ด</h2>
+                    <p id="page-subtitle" class="text-sm text-slate-500">ภาพรวมสถิติผู้ป่วยและการรับบริการ คลินิกเวชกรรมพระอินทร์ราชา</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-3">
+                    <!-- Quick Patient History Search (Top Bar) -->
+                    <div class="relative w-full md:w-80">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                        <input type="text" id="global-search-input" oninput="handleGlobalSearch()" onfocus="handleGlobalSearch()" placeholder="ค้นหาประวัติผู้ป่วย (ชื่อ, HN, อาการ, โรค)..." class="w-full pl-9 pr-9 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none text-sm bg-slate-50 focus:bg-white transition-colors">
+                        <button type="button" id="global-search-clear" onclick="clearGlobalSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-600 text-[10px] flex items-center justify-center transition-colors" title="ล้างคำค้นหา">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                        <!-- Dropdown Results -->
+                        <div id="global-search-results" class="hidden absolute left-0 right-0 mt-1.5 bg-white rounded-xl border border-slate-200 shadow-xl max-h-80 overflow-y-auto z-40 divide-y divide-slate-100">
+                            <!-- Rendered by JS -->
+                        </div>
+                    </div>
+                    <button onclick="switchTab('register')" class="hidden sm:inline-flex items-center gap-2 bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-xl font-medium text-sm shadow-sm transition-all active:scale-95">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>ลงทะเบียนคนไข้</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Content Body -->
+            <div class="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto max-w-7xl w-full mx-auto">
+                
+                <!-- ==================== TAB 1: DASHBOARD ==================== -->
+                <section id="tab-dashboard" class="space-y-6">
+                    <!-- Stat Cards Grid -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
+                        <!-- Total Patients -->
+                        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4 hover:shadow-md transition-shadow">
+                            <div class="w-13 h-13 p-3.5 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                                <i class="fa-solid fa-users text-2xl"></i>
+                            </div>
+                            <div>
+                                <p class="text-sm font-medium text-slate-500">ผู้ป่วยทั้งหมด</p>
+                                <div class="flex items-baseline gap-1.5">
+                                    <h3 id="stat-total-patients" class="font-heading text-2xl font-bold text-slate-800">0</h3>
+                                    <span class="text-xs text-slate-400">ราย</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Visits Today -->
+                        <div onclick="openDailyVisitsModal()" title="คลิกเพื่อดูรายชื่อผู้มารับบริการรายวัน" class="bg-white p-5 rounded-2xl border border-slate-200 hover:border-teal-400 shadow-sm flex items-center gap-4 hover:shadow-md transition-all cursor-pointer group">
+                            <div class="w-13 h-13 p-3.5 rounded-2xl bg-teal-50 group-hover:bg-teal-100 text-teal-600 flex items-center justify-center transition-colors">
+                                <i class="fa-solid fa-stethoscope text-2xl"></i>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center justify-between gap-1">
+                                    <p class="text-sm font-medium text-slate-500">มารับบริการวันนี้</p>
+                                    <span class="text-[11px] font-medium text-teal-600 group-hover:underline">ดูรายชื่อ →</span>
+                                </div>
+                                <div class="flex items-baseline gap-1.5">
+                                    <h3 id="stat-today-visits" class="font-heading text-2xl font-bold text-slate-800">0</h3>
+                                    <span class="text-xs text-slate-400">ครั้ง</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- New Patients This Month -->
+                        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4 hover:shadow-md transition-shadow">
+                            <div class="w-13 h-13 p-3.5 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                                <i class="fa-solid fa-user-plus text-2xl"></i>
+                            </div>
+                            <div>
+                                <p class="text-sm font-medium text-slate-500">ผู้ป่วยใหม่เดือนนี้</p>
+                                <div class="flex items-baseline gap-1.5">
+                                    <h3 id="stat-new-month" class="font-heading text-2xl font-bold text-slate-800">0</h3>
+                                    <span class="text-xs text-slate-400">ราย</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Appointments Today -->
+                        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4 hover:shadow-md transition-shadow">
+                            <div class="w-13 h-13 p-3.5 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                                <i class="fa-solid fa-calendar-check text-2xl"></i>
+                            </div>
+                            <div>
+                                <p class="text-sm font-medium text-slate-500">นัดหมายวันนี้</p>
+                                <div class="flex items-baseline gap-1.5">
+                                    <h3 id="stat-appointments-today" class="font-heading text-2xl font-bold text-slate-800">0</h3>
+                                    <span class="text-xs text-slate-400">ราย</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Recent Visits & Appointments Grid -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <!-- Recent Patients Treated -->
+                        <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+                            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    <i class="fa-solid fa-clock-rotate-left text-teal-600"></i>
+                                    <h3 class="font-heading font-semibold text-slate-800">ผู้ป่วยที่เข้ารับการรักษาล่าสุด</h3>
+                                </div>
+                                <div class="flex items-center gap-3">
+                                    <button onclick="openDailyVisitsModal()" class="text-xs font-medium text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1">
+                                        <i class="fa-regular fa-calendar-days"></i> ดูตามวันที่
+                                    </button>
+                                    <button onclick="switchTab('patients')" class="text-xs font-medium text-teal-600 hover:text-teal-700 hover:underline">
+                                        ดูรายชื่อทั้งหมด →
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-sm text-left">
+                                    <thead class="bg-slate-50 text-slate-600 text-xs uppercase font-semibold border-b border-slate-200">
+                                        <tr>
+                                            <th class="px-6 py-3">HN</th>
+                                            <th class="px-6 py-3">ชื่อ-นามสกุล</th>
+                                            <th class="px-6 py-3">อาการ / วินิจฉัย</th>
+                                            <th class="px-6 py-3">วันที่-เวลา</th>
+                                            <th class="px-6 py-3 text-right">จัดการ</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="recent-visits-tbody" class="divide-y divide-slate-100">
+                                        <!-- Rendered by JS -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Appointments Today -->
+                        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+                            <div class="px-6 py-4 border-b border-slate-100 flex items-center gap-2">
+                                <i class="fa-solid fa-calendar-check text-amber-500"></i>
+                                <h3 class="font-heading font-semibold text-slate-800">รายการนัดหมายวันนี้</h3>
+                            </div>
+                            <div id="appointments-today-list" class="p-4 space-y-3 flex-1 overflow-y-auto max-h-96">
+                                <!-- Rendered by JS -->
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== TAB 2: REGISTER PATIENT ==================== -->
+                <section id="tab-register" class="hidden">
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden max-w-4xl mx-auto">
+                        <div class="px-6 py-4 bg-gradient-to-r from-teal-600 to-blue-600 text-white flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <h3 id="form-header-title" class="font-heading text-lg font-bold">แบบฟอร์มลงทะเบียนผู้ป่วยใหม่</h3>
+                                <p class="text-xs text-teal-100">กรอกข้อมูลผู้ป่วย (ไม่บังคับกรอกทุกช่อง สามารถบันทึกได้ทันที)</p>
+                            </div>
+                            <div class="bg-white/20 backdrop-blur-xs px-4 py-1.5 rounded-xl text-right">
+                                <p class="text-[10px] text-teal-100 uppercase tracking-wider">เลขประจำตัวผู้ป่วย (HN)</p>
+                                <p id="form-hn-display" class="font-heading font-bold text-lg leading-tight">HN690001</p>
+                            </div>
+                        </div>
+
+                        <form id="patient-form" onsubmit="handlePatientSubmit(event)" class="p-6 space-y-6">
+                            <input type="hidden" id="edit-patient-id" value="">
+
+                            <!-- Personal Information -->
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                                <div>
+                                    <label for="p-prefix" class="block text-sm font-medium text-slate-700 mb-1">คำนำหน้า</label>
+                                    <select id="p-prefix" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-teal-500 outline-none text-sm">
+                                        <option value="นาย">นาย</option>
+                                        <option value="นาง">นาง</option>
+                                        <option value="นางสาว">นางสาว</option>
+                                        <option value="เด็กชาย">เด็กชาย</option>
+                                        <option value="เด็กหญิง">เด็กหญิง</option>
+                                    </select>
+                                </div>
+                                <div class="sm:col-span-2 lg:col-span-3">
+                                    <label for="p-fullname" class="block text-sm font-medium text-slate-700 mb-1">ชื่อ - นามสกุล</label>
+                                    <input type="text" id="p-fullname" placeholder="เช่น สมชาย รักษ์สุขภาพ" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-teal-500 outline-none text-sm">
+                                </div>
+
+                                <div class="sm:col-span-2">
+                                    <label for="p-cid" class="block text-sm font-medium text-slate-700 mb-1">เลขบัตรประจำตัวประชาชน</label>
+                                    <input type="text" id="p-cid" maxlength="13" placeholder="เลข 13 หลัก" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-teal-500 outline-none text-sm">
+                                </div>
+                                <div>
+                                    <label for="p-dob" class="block text-sm font-medium text-slate-700 mb-1">วันเดือนปีเกิด</label>
+                                    <input type="date" id="p-dob" onchange="calculateAgeDisplay()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-teal-500 outline-none text-sm">
+                                </div>
+                                <div>
+                                    <label for="p-age-display" class="block text-sm font-medium text-slate-700 mb-1">อายุ (อัตโนมัติ)</label>
+                                    <input type="text" id="p-age-display" readonly placeholder="-" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-sm">
+                                </div>
+
+                                <div>
+                                    <label for="p-gender" class="block text-sm font-medium text-slate-700 mb-1">เพศ</label>
+                                    <select id="p-gender" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-teal-500 outline-none text-sm">
+                                        <option value="ชาย">ชาย</option>
+                                        <option value="หญิง">หญิง</option>
+                                        <option value="อื่นๆ">อื่นๆ</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="p-blood" class="block text-sm font-medium text-slate-700 mb-1">กรุ๊ปเลือด</label>
+                                    <select id="p-blood" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-teal-500 outline-none text-sm">
+                                        <option value="ไม่ทราบ">ไม่ทราบ</option>
+                                        <option value="O">O</option>
+                                        <option value="A">A</option>
+                                        <option value="B">B</option>
+                                        <option value="AB">AB</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="p-phone" class="block text-sm font-medium text-slate-700 mb-1">เบอร์โทรศัพท์</label>
+                                    <input type="text" id="p-phone" placeholder="เช่น 081-234-5678" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-teal-500 outline-none text-sm">
+                                </div>
+                                <div>
+                                    <label for="p-right" class="block text-sm font-medium text-slate-700 mb-1">สิทธิการรักษา</label>
+                                    <select id="p-right" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-teal-500 outline-none text-sm">
+                                        <option value="ชำระเงินเอง">ชำระเงินเอง</option>
+                                        <option value="ประกันสังคม">ประกันสังคม</option>
+                                        <option value="บัตรทอง 30 บาท">บัตรทอง 30 บาท</option>
+                                        <option value="ข้าราชการ">ข้าราชการ</option>
+                                        <option value="ประกันเอกชน">ประกันเอกชน</option>
+                                    </select>
+                                </div>
+
+                                <div class="sm:col-span-2 lg:col-span-4">
+                                    <label for="p-emergency" class="block text-sm font-medium text-slate-700 mb-1">ผู้ติดต่อฉุกเฉิน (ชื่อ ความสัมพันธ์ เบอร์โทร)</label>
+                                    <input type="text" id="p-emergency" placeholder="เช่น นางสมศรี (ภรรยา) 081-234-5679" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-teal-500 outline-none text-sm">
+                                </div>
+
+                                <div class="sm:col-span-2 lg:col-span-4">
+                                    <label for="p-address" class="block text-sm font-medium text-slate-700 mb-1">ที่อยู่ปัจจุบัน</label>
+                                    <textarea id="p-address" rows="2" placeholder="บ้านเลขที่ หมู่ ตำบล อำเภอ จังหวัด รหัสไปรษณีย์" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-teal-500 outline-none text-sm"></textarea>
+                                </div>
+
+                                <div class="sm:col-span-2">
+                                    <label for="p-allergy" class="block text-sm font-medium text-red-700 mb-1">ประวัติการแพ้ยา / แพ้อาหาร</label>
+                                    <input type="text" id="p-allergy" placeholder="หากไม่มีเว้นว่างไว้ได้" class="w-full px-3.5 py-2.5 rounded-xl border border-red-200 bg-red-50/40 focus:ring-2 focus:ring-red-400 outline-none text-sm">
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <label for="p-chronic" class="block text-sm font-medium text-orange-700 mb-1">โรคประจำตัว</label>
+                                    <input type="text" id="p-chronic" placeholder="เช่น ความดันโลหิตสูง, เบาหวาน" class="w-full px-3.5 py-2.5 rounded-xl border border-orange-200 bg-orange-50/40 focus:ring-2 focus:ring-orange-400 outline-none text-sm">
+                                </div>
+                            </div>
+
+                            <div class="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-end gap-3">
+                                <button type="button" onclick="resetPatientForm()" class="px-5 py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 font-medium text-sm transition-colors">
+                                    ล้างข้อมูล
+                                </button>
+                                <button type="submit" id="form-submit-btn" class="px-6 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-medium text-sm shadow-sm flex items-center gap-2 transition-all active:scale-95">
+                                    <i class="fa-solid fa-floppy-disk"></i>
+                                    <span>บันทึกทะเบียนผู้ป่วย</span>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </section>
+
+                <!-- ==================== TAB 3: PATIENT LIST ==================== -->
+                <section id="tab-patients" class="hidden space-y-5">
+                    <!-- Search & Filter Bar -->
+                    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                        <div class="relative flex-1">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                            <input type="text" id="search-input" oninput="renderPatientTable()" placeholder="ค้นหาประวัติผู้ป่วย (ชื่อ, HN, เบอร์โทร, เลขบัตร, อาการ, โรค)..." class="w-full pl-9 pr-9 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-teal-500 outline-none text-sm">
+                            <button type="button" id="search-clear-btn" onclick="clearPatientSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-600 text-[10px] flex items-center justify-center transition-colors" title="ล้างคำค้นหา">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+                        <select id="filter-right" onchange="renderPatientTable()" class="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-teal-500 outline-none text-sm">
+                            <option value="">ทุกสิทธิการรักษา</option>
+                            <option value="ชำระเงินเอง">ชำระเงินเอง</option>
+                            <option value="ประกันสังคม">ประกันสังคม</option>
+                            <option value="บัตรทอง 30 บาท">บัตรทอง 30 บาท</option>
+                            <option value="ข้าราชการ">ข้าราชการ</option>
+                            <option value="ประกันเอกชน">ประกันเอกชน</option>
+                        </select>
+                        <button onclick="switchTab('register')" class="px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-medium text-sm inline-flex items-center justify-center gap-2 transition-colors">
+                            <i class="fa-solid fa-user-plus"></i>
+                            <span>เพิ่มคนไข้ใหม่</span>
+                        </button>
+                    </div>
+
+                    <!-- Patient Table -->
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left">
+                                <thead class="bg-slate-50 text-slate-600 text-xs uppercase font-semibold border-b border-slate-200">
+                                    <tr>
+                                        <th class="px-5 py-3.5">HN</th>
+                                        <th class="px-5 py-3.5">ชื่อ - นามสกุล</th>
+                                        <th class="px-5 py-3.5">เบอร์โทรศัพท์</th>
+                                        <th class="px-5 py-3.5">สิทธิการรักษา</th>
+                                        <th class="px-5 py-3.5">แพ้ยา / โรคประจำตัว</th>
+                                        <th class="px-5 py-3.5 text-center">ครั้งที่มา</th>
+                                        <th class="px-5 py-3.5 text-right">จัดการ</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="patient-table-tbody" class="divide-y divide-slate-100">
+                                    <!-- Rendered by JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                        <div id="patient-table-empty" class="hidden py-12 text-center text-slate-400">
+                            <i class="fa-solid fa-users-slash text-4xl mb-2 text-slate-300"></i>
+                            <p class="text-sm">ไม่พบรายชื่อผู้ป่วยที่ตรงกับเงื่อนไขการค้นหา</p>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <!-- ==================== PRINT AREA ==================== -->
+    <div id="print-area" class="hidden print:block">
+        <!-- Populated dynamically when printing -->
+    </div>
+
+    <!-- ==================== MODAL: PATIENT OPD & HISTORY ==================== -->
+    <div id="patient-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto no-print">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
+            <!-- Modal Header -->
+            <div class="px-6 py-4 bg-gradient-to-r from-teal-700 to-blue-600 text-white flex items-start justify-between gap-3">
+                <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span id="modal-p-hn" class="px-2.5 py-0.5 rounded-lg bg-white/20 font-heading font-bold text-sm">HN690001</span>
+                        <h3 id="modal-p-name" class="font-heading text-xl font-bold">-</h3>
+                    </div>
+                    <p id="modal-p-meta" class="text-xs text-teal-100 mt-1">-</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="printOPDCard()" class="px-3 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors">
+                        <i class="fa-solid fa-print"></i>
+                        <span class="hidden sm:inline">พิมพ์ OPD Card</span>
+                    </button>
+                    <button type="button" onclick="closePatientModal()" class="w-8 h-8 rounded-lg hover:bg-white/20 flex items-center justify-center transition-colors">
+                        <i class="fa-solid fa-xmark text-lg"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 bg-slate-50/50">
+                <!-- Alert Banner for Allergy / Chronic -->
+                <div id="modal-alert-banner" class="hidden rounded-xl bg-red-50 border border-red-200 p-3.5 text-sm text-red-800 space-y-1">
+                    <p id="modal-alert-allergy" class="hidden font-bold"></p>
+                    <p id="modal-alert-chronic" class="hidden font-medium text-orange-800"></p>
+                </div>
+
+                <!-- Patient Info Summary Grid -->
+                <div class="bg-white rounded-xl border border-slate-200 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
+                    <div><span class="text-xs text-slate-400 block">เลขบัตรประชาชน</span><span id="modal-p-cid" class="font-medium text-slate-800">-</span></div>
+                    <div><span class="text-xs text-slate-400 block">เบอร์โทรศัพท์</span><span id="modal-p-phone" class="font-medium text-slate-800">-</span></div>
+                    <div><span class="text-xs text-slate-400 block">สิทธิการรักษา</span><span id="modal-p-right" class="font-medium text-blue-700">-</span></div>
+                    <div><span class="text-xs text-slate-400 block">กรุ๊ปเลือด</span><span id="modal-p-blood" class="font-medium text-slate-800">-</span></div>
+                    <div class="sm:col-span-2"><span class="text-xs text-slate-400 block">ที่อยู่</span><span id="modal-p-address" class="text-slate-700">-</span></div>
+                    <div class="sm:col-span-2"><span class="text-xs text-slate-400 block">ผู้ติดต่อฉุกเฉิน</span><span id="modal-p-emergency" class="text-slate-700">-</span></div>
+                </div>
+
+                <!-- Two Columns: Add/Edit Visit Form & History List -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                    <!-- Add/Edit Visit Form -->
+                    <div class="lg:col-span-5 bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs h-fit">
+                        <div id="visit-form-header" class="px-4 py-3 bg-teal-50 border-b border-teal-100 flex items-center justify-between gap-2 transition-colors">
+                            <div class="flex items-center gap-2">
+                                <i id="visit-form-icon" class="fa-solid fa-notes-medical text-teal-600"></i>
+                                <h4 id="visit-form-title" class="font-heading font-semibold text-sm text-teal-800">เพิ่มบันทึกการตรวจรักษา (OPD)</h4>
+                            </div>
+                            <button type="button" id="cancel-edit-visit-btn" onclick="resetVisitForm()" class="hidden text-xs font-medium text-slate-600 hover:text-slate-900 underline">
+                                ยกเลิกแก้ไข
+                            </button>
+                        </div>
+
+                        <form id="visit-form" onsubmit="handleAddVisit(event)" class="p-4 space-y-3.5 text-sm">
+                            <input type="hidden" id="edit-visit-id" value="">
+
+                            <div>
+                                <label for="v-datetime" class="block text-xs font-medium text-slate-600 mb-1">วันที่และเวลารับบริการ</label>
+                                <input type="datetime-local" id="v-datetime" class="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-teal-500 outline-none text-sm">
+                            </div>
+
+                            <div>
+                                <label for="v-cc" class="block text-xs font-medium text-slate-600 mb-1">อาการสำคัญ (CC)</label>
+                                <textarea id="v-cc" rows="2" placeholder="ระบุอาการที่มาพบแพทย์" class="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-teal-500 outline-none text-sm"></textarea>
+                            </div>
+
+                            <div class="grid grid-cols-3 gap-2">
+                                <div>
+                                    <label for="v-bp" class="block text-[11px] font-medium text-slate-500 mb-1">BP (mmHg)</label>
+                                    <input type="text" id="v-bp" placeholder="120/80" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 outline-none text-xs">
+                                </div>
+                                <div>
+                                    <label for="v-pr" class="block text-[11px] font-medium text-slate-500 mb-1">PR (bpm)</label>
+                                    <input type="text" id="v-pr" placeholder="72" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 outline-none text-xs">
+                                </div>
+                                <div>
+                                    <label for="v-temp" class="block text-[11px] font-medium text-slate-500 mb-1">Temp (°C)</label>
+                                    <input type="text" id="v-temp" placeholder="36.6" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 outline-none text-xs">
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <label for="v-weight" class="block text-[11px] font-medium text-slate-500 mb-1">น้ำหนัก (kg)</label>
+                                    <input type="text" id="v-weight" placeholder="65" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 outline-none text-xs">
+                                </div>
+                                <div>
+                                    <label for="v-height" class="block text-[11px] font-medium text-slate-500 mb-1">ส่วนสูง (cm)</label>
+                                    <input type="text" id="v-height" placeholder="165" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 outline-none text-xs">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label for="v-dx" class="block text-xs font-medium text-slate-600 mb-1">การวินิจฉัยโรค (Diagnosis)</label>
+                                <input type="text" id="v-dx" placeholder="ผลการวินิจฉัย" class="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-teal-500 outline-none text-sm">
+                            </div>
+
+                            <div>
+                                <label for="v-tx" class="block text-xs font-medium text-slate-600 mb-1">การรักษา / ยาที่ได้รับ (Treatment)</label>
+                                <textarea id="v-tx" rows="2" placeholder="ระบุยาหรือหัตถการ" class="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-teal-500 outline-none text-sm"></textarea>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <label for="v-cost" class="block text-xs font-medium text-slate-600 mb-1">ค่ารักษา (บาท)</label>
+                                    <input type="number" id="v-cost" placeholder="0" class="w-full px-3 py-2 rounded-lg border border-slate-300 outline-none text-sm">
+                                </div>
+                                <div>
+                                    <label for="v-next" class="block text-xs font-medium text-slate-600 mb-1">นัดครั้งถัดไป</label>
+                                    <input type="date" id="v-next" class="w-full px-3 py-2 rounded-lg border border-slate-300 outline-none text-sm">
+                                </div>
+                            </div>
+
+                            <div class="flex gap-2 pt-2">
+                                <button type="button" id="cancel-edit-visit-btn-bottom" onclick="resetVisitForm()" class="hidden px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 font-medium text-sm">
+                                    ยกเลิก
+                                </button>
+                                <button type="submit" id="visit-submit-btn" class="flex-1 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-medium text-sm shadow-sm flex items-center justify-center gap-2 transition-all active:scale-95">
+                                    <i class="fa-solid fa-plus-circle"></i>
+                                    <span>บันทึกการตรวจรักษา</span>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- Visit History List -->
+                    <div class="lg:col-span-7 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h4 class="font-heading font-semibold text-slate-800 text-sm">
+                                ประวัติการตรวจย้อนหลัง (<span id="modal-visit-count">0</span> ครั้ง)
+                            </h4>
+                            <div class="relative w-full sm:w-64">
+                                <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                                <input type="text" id="modal-visit-search" oninput="filterModalVisits()" placeholder="ค้นหาอาการ, วินิจฉัย, ยา, วันที่..." class="w-full pl-8 pr-8 py-1.5 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-teal-500 outline-none text-xs">
+                                <button type="button" id="modal-visit-search-clear" onclick="clearModalVisitSearch()" class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-600 text-[9px] flex items-center justify-center" title="ล้างคำค้นหา">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div id="modal-visits-container" class="space-y-3 max-h-[520px] overflow-y-auto pr-1">
+                            <!-- Rendered by JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: DAILY VISITS LIST ==================== -->
+    <div id="daily-visits-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto no-print">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[88vh] flex flex-col overflow-hidden">
+            <div class="px-6 py-4 bg-gradient-to-r from-teal-700 to-blue-600 text-white flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
+                        <i class="fa-solid fa-calendar-day text-lg"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-heading text-lg font-bold">รายชื่อผู้มารับบริการรายวัน</h3>
+                        <p id="daily-visits-subtitle" class="text-xs text-teal-100">เลือกวันที่เพื่อตรวจสอบรายชื่อคนไข้ที่เข้ามารับบริการ</p>
+                    </div>
+                </div>
+                <button onclick="closeDailyVisitsModal()" class="w-8 h-8 rounded-lg hover:bg-white/20 flex items-center justify-center transition-colors">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div class="p-4 sm:p-5 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                    <label for="daily-visits-date" class="text-sm font-medium text-slate-700">เลือกวันที่:</label>
+                    <input type="date" id="daily-visits-date" onchange="renderDailyVisitsModal()" class="px-3 py-2 rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-teal-500 outline-none text-sm">
+                    <button type="button" onclick="setDailyVisitsToday()" class="px-3 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 text-xs font-medium transition-colors">
+                        วันนี้
+                    </button>
+                </div>
+                <div class="text-sm font-medium text-slate-600">
+                    พบทั้งหมด <span id="daily-visits-count" class="font-heading font-bold text-teal-700 text-base">0</span> ครั้ง
+                </div>
+            </div>
+            <div class="flex-1 overflow-y-auto p-4 sm:p-5">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-slate-50 text-slate-600 text-xs uppercase font-semibold border-b border-slate-200">
+                            <tr>
+                                <th class="px-4 py-3">เวลา</th>
+                                <th class="px-4 py-3">HN</th>
+                                <th class="px-4 py-3">ชื่อ-นามสกุล</th>
+                                <th class="px-4 py-3">อาการ / วินิจฉัย</th>
+                                <th class="px-4 py-3 text-right">ค่ารักษา</th>
+                                <th class="px-4 py-3 text-right">จัดการ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="daily-visits-tbody" class="divide-y divide-slate-100">
+                            <!-- Rendered by JS -->
+                        </tbody>
+                    </table>
+                </div>
+                <div id="daily-visits-empty" class="hidden py-10 text-center text-slate-400">
+                    <i class="fa-regular fa-calendar-xmark text-4xl mb-2 text-slate-300"></i>
+                    <p class="text-sm">ไม่มีผู้ป่วยเข้ารับบริการในวันที่เลือก</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== CONFIRM DELETE MODAL ==================== -->
+    <div id="delete-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 text-center space-y-4">
+            <div class="w-14 h-14 rounded-full bg-red-100 text-red-600 mx-auto flex items-center justify-center">
+                <i class="fa-solid fa-trash-can text-2xl"></i>
+            </div>
+            <div>
+                <h3 class="font-heading font-bold text-lg text-slate-800">ยืนยันการลบข้อมูล?</h3>
+                <p id="delete-modal-text" class="text-sm text-slate-500 mt-1">ข้อมูลผู้ป่วยและประวัติการรักษาทั้งหมดจะถูกลบถาวร</p>
+            </div>
+            <div class="flex gap-3 pt-2">
+                <button onclick="closeDeleteModal()" class="flex-1 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-medium text-sm hover:bg-slate-50">ยกเลิก</button>
+                <button id="confirm-delete-btn" class="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-medium text-sm">ยืนยันลบ</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== TOAST NOTIFICATION ==================== -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-[100] flex flex-col gap-2 no-print pointer-events-none"></div>
+
+    <!-- ==================== APPLICATION SCRIPT ==================== -->
+    <script>
+        // --- Storage Key, Cloud API & State ---
+        const STORAGE_KEY = 'phrain_clinic_patients_v1';
+        const GOOGLE_SHEET_API_URL = 'https://script.google.com/macros/s/AKfycbyX9q2fZmS0DXQ8BuZZ57T9kIHl5d1QB920t6EQWEFRyxD3eRMKLJHv0GykKdFGTP01DQ/exec';
+        let patients = [];
+        let activeModalPatientId = null;
+        let isSyncing = false;
+
+        // --- Helper: Format Date to Thai ---
+        function formatThaiDate(dateStr, includeTime = false) {
+            if (!dateStr) return '-';
+            const d = new Date(dateStr);
+            if (isNaN(d.getTime())) return dateStr;
+            const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+            const day = d.getDate();
+            const month = months[d.getMonth()];
+            const year = d.getFullYear() + 543;
+            if (!includeTime) return `${day} ${month} ${year}`;
+            const hh = String(d.getHours()).padStart(2, '0');
+            const mm = String(d.getMinutes()).padStart(2, '0');
+            return `${day} ${month} ${year} เวลา ${hh}:${mm} น.`;
+        }
+
+        function getTodayISO() {
+            const d = new Date();
+            const offset = d.getTimezoneOffset() * 60000;
+            return new Date(d.getTime() - offset).toISOString().split('T')[0];
+        }
+
+        function getNowDateTimeLocal() {
+            const d = new Date();
+            const offset = d.getTimezoneOffset() * 60000;
+            return new Date(d.getTime() - offset).toISOString().slice(0, 16);
+        }
+
+        function calculateAge(dobStr) {
+            if (!dobStr) return '-';
+            const dob = new Date(dobStr);
+            const today = new Date();
+            let age = today.getFullYear() - dob.getFullYear();
+            const m = today.getMonth() - dob.getMonth();
+            if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) {
+                age--;
+            }
+            return age >= 0 ? `${age} ปี` : '-';
+        }
+
+        function calculateAgeDisplay() {
+            const dob = document.getElementById('p-dob').value;
+            document.getElementById('p-age-display').value = calculateAge(dob);
+        }
+
+        function generateNextHN() {
+            const yearShort = String(new Date().getFullYear() + 543).slice(-2);
+            let maxSeq = 0;
+            patients.forEach(p => {
+                if (p.hn && p.hn.startsWith(`HN${yearShort}`)) {
+                    const num = parseInt(p.hn.slice(4), 10);
+                    if (!isNaN(num) && num > maxSeq) maxSeq = num;
+                }
+            });
+            return `HN${yearShort}${String(maxSeq + 1).padStart(4, '0')}`;
+        }
+
+        // --- Sample Seed Data ---
+        function getSeedData() {
+            const today = getTodayISO();
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const yearShort = String(y + 543).slice(-2);
+
+            return [
+                {
+                    id: 'p1',
+                    hn: `HN${yearShort}0001`,
+                    prefix: 'นาย',
+                    fullName: 'สมชาย รักษ์สุขภาพ',
+                    cid: '1100800123451',
+                    dob: '1978-05-14',
+                    gender: 'ชาย',
+                    bloodGroup: 'O',
+                    phone: '081-456-7890',
+                    right: 'ประกันสังคม',
+                    emergency: 'นางสมศรี รักษ์สุขภาพ (ภรรยา) 081-456-7891',
+                    address: '123/45 ม.3 ต.เชียงรากน้อย อ.บางปะอิน จ.พระนครศรีอยุธยา 13180',
+                    allergy: 'Penicillin (ผื่นแดงคัน)',
+                    chronic: 'ความดันโลหิตสูง',
+                    registeredAt: `${y}-${m}-01T09:15:00`,
+                    visits: [
+                        {
+                            id: 'v101',
+                            datetime: `${today}T09:30`,
+                            cc: 'ปวดศีรษะ มึนงง เวียนศีรษะเวลาเปลี่ยนท่า',
+                            bp: '148/92',
+                            pr: '82',
+                            temp: '36.6',
+                            weight: '74',
+                            height: '168',
+                            dx: 'Essential Hypertension ( uncontrolled )',
+                            tx: 'Amlodipine 5mg 1x1 pc, Betahistine 16mg 1x3 pc',
+                            cost: '450',
+                            nextAppointment: `${today}`
+                        },
+                        {
+                            id: 'v100',
+                            datetime: `${y}-${m}-05T10:15`,
+                            cc: 'มาตามนัดรับยาความดันต่อเนื่อง',
+                            bp: '132/84',
+                            pr: '76',
+                            temp: '36.5',
+                            weight: '73.5',
+                            height: '168',
+                            dx: 'Essential Hypertension',
+                            tx: 'Amlodipine 5mg 1x1 pc',
+                            cost: '300',
+                            nextAppointment: ''
+                        }
+                    ]
+                },
+                {
+                    id: 'p2',
+                    hn: `HN${yearShort}0002`,
+                    prefix: 'นางสาว',
+                    fullName: 'กัญญาภัค ศรีวิไล',
+                    cid: '1101400987652',
+                    dob: '1995-11-22',
+                    gender: 'หญิง',
+                    bloodGroup: 'A',
+                    phone: '089-222-3344',
+                    right: 'ชำระเงินเอง',
+                    emergency: 'นายวิชัย ศรีวิไล (บิดา) 089-222-3300',
+                    address: '88/12 หมู่บ้านพระอินทร์ธานี ต.เชียงรากน้อย อ.บางปะอิน จ.พระนครศรีอยุธยา',
+                    allergy: '',
+                    chronic: '',
+                    registeredAt: `${y}-${m}-08T14:20:00`,
+                    visits: [
+                        {
+                            id: 'v201',
+                            datetime: `${today}T10:10`,
+                            cc: 'เจ็บคอ ไอแห้ง มีไข้ต่ำๆ มา 2 วัน',
+                            bp: '116/74',
+                            pr: '88',
+                            temp: '37.8',
+                            weight: '52',
+                            height: '160',
+                            dx: 'Acute Pharyngitis',
+                            tx: 'Paracetamol 500mg, Dextromethorphan, ยาอมแก้เจ็บคอ',
+                            cost: '380',
+                            nextAppointment: ''
+                        }
+                    ]
+                },
+                {
+                    id: 'p3',
+                    hn: `HN${yearShort}0003`,
+                    prefix: 'นาง',
+                    fullName: 'ประนอม ใจเย็น',
+                    cid: '3140100456123',
+                    dob: '1962-02-09',
+                    gender: 'หญิง',
+                    bloodGroup: 'B',
+                    phone: '086-777-8899',
+                    right: 'บัตรทอง 30 บาท',
+                    emergency: 'น.ส.สุภาพร ใจเย็น (บุตรสาว) 086-777-1122',
+                    address: '45 ม.6 ต.พยอม อ.วังน้อย จ.พระนครศรีอยุธยา 13170',
+                    allergy: 'Sulfa (หน้าบวม)',
+                    chronic: 'เบาหวานชนิดที่ 2, ไขมันในเลือดสูง',
+                    registeredAt: `${y}-${m}-10T08:45:00`,
+                    visits: [
+                        {
+                            id: 'v301',
+                            datetime: `${y}-${m}-12T08:50`,
+                            cc: 'ตรวจติดตามระดับน้ำตาลในเลือด',
+                            bp: '128/80',
+                            pr: '72',
+                            temp: '36.5',
+                            weight: '62',
+                            height: '155',
+                            dx: 'DM Type 2, Dyslipidemia',
+                            tx: 'Metformin 500mg 1x2 pc, Simvastatin 20mg 1x1 hs',
+                            cost: '520',
+                            nextAppointment: ''
+                        }
+                    ]
+                }
+            ];
+        }
+
+        // --- Storage & Cloud Sync Functions ---
+        function setCloudStatus(text, colorClass = 'bg-emerald-500') {
+            const dot = document.getElementById('cloud-status-dot');
+            const label = document.getElementById('cloud-status-text');
+            if (dot) dot.className = `w-2 h-2 rounded-full ${colorClass}`;
+            if (label) label.textContent = text;
+        }
+
+        function loadPatients() {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) {
+                try {
+                    patients = JSON.parse(raw);
+                } catch (e) {
+                    patients = getSeedData();
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(patients));
+                }
+            } else {
+                patients = getSeedData();
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(patients));
+            }
+        }
+
+        function savePatients() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(patients));
+            pushToGoogleSheets();
+        }
+
+        async function pushToGoogleSheets() {
+            if (!GOOGLE_SHEET_API_URL) return;
+            setCloudStatus('กำลังบันทึกลง Google Sheets...', 'bg-amber-500 animate-pulse');
+            try {
+                await fetch(GOOGLE_SHEET_API_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ patients: patients })
+                });
+                const nowTime = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+                setCloudStatus(`ซิงค์ขึ้น Cloud แล้ว (${nowTime} น.)`, 'bg-emerald-500');
+            } catch (err) {
+                console.error('Google Sheets push error:', err);
+                setCloudStatus('บันทึกในเครื่องแล้ว (รอเน็ตซิงค์)', 'bg-red-500');
+            }
+        }
+
+        async function syncFromGoogleSheets(showToastOnResult = false) {
+            if (!GOOGLE_SHEET_API_URL || isSyncing) return;
+            isSyncing = true;
+            const icon = document.getElementById('manual-sync-icon');
+            if (icon) icon.classList.add('fa-spin');
+            setCloudStatus('กำลังดึงข้อมูลจาก Cloud...', 'bg-blue-500 animate-pulse');
+
+            try {
+                const res = await fetch(`${GOOGLE_SHEET_API_URL}?t=${Date.now()}`, {
+                    method: 'GET',
+                    redirect: 'follow'
+                });
+                const result = await res.json();
+
+                if (result && result.status === 'success' && Array.isArray(result.patients)) {
+                    if (result.patients.length > 0) {
+                        patients = result.patients;
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(patients));
+                        renderDashboard();
+                        renderPatientTable();
+                        const hnDisplay = document.getElementById('form-hn-display');
+                        if (hnDisplay && !document.getElementById('edit-patient-id').value) {
+                            hnDisplay.textContent = generateNextHN();
+                        }
+                        if (activeModalPatientId) {
+                            const updatedP = patients.find(item => item.id === activeModalPatientId);
+                            if (updatedP) renderModalVisits(updatedP);
+                        }
+                        const nowTime = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+                        setCloudStatus(`ซิงค์ข้อมูลล่าสุดแล้ว (${nowTime} น.)`, 'bg-emerald-500');
+                        if (showToastOnResult) {
+                            showToast(`ดึงข้อมูลจาก Google Sheets สำเร็จ (${patients.length} ราย)`);
+                        }
+                    } else {
+                        await pushToGoogleSheets();
+                        if (showToastOnResult) {
+                            showToast('ส่งข้อมูลชุดปัจจุบันขึ้น Google Sheets เรียบร้อยแล้ว', 'info');
+                        }
+                    }
+                } else {
+                    setCloudStatus('เชื่อมต่อ Google Sheets พร้อมใช้งาน', 'bg-emerald-500');
+                }
+            } catch (err) {
+                console.error('Google Sheets sync error:', err);
+                setCloudStatus('โหมดออฟไลน์ (ใช้ข้อมูลในเครื่อง)', 'bg-amber-500');
+                if (showToastOnResult) {
+                    showToast('ไม่สามารถเชื่อมต่อ Google Sheets ได้ในขณะนี้', 'error');
+                }
+            } finally {
+                isSyncing = false;
+                if (icon) icon.classList.remove('fa-spin');
+            }
+        }
+
+        // --- Toast Notification ---
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                success: 'bg-teal-700 text-white border-teal-800',
+                error: 'bg-red-600 text-white border-red-700',
+                info: 'bg-blue-600 text-white border-blue-700'
+            };
+            const icons = {
+                success: 'fa-circle-check',
+                error: 'fa-circle-exclamation',
+                info: 'fa-circle-info'
+            };
+
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium transition-all duration-300 translate-y-2 opacity-0 ${colors[type] || colors.success}`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.success}"></i><span>${message}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // --- Navigation & Tabs ---
+        function toggleMobileMenu() {
+            const nav = document.getElementById('sidebar-nav');
+            nav.classList.toggle('hidden');
+            nav.classList.toggle('flex');
+        }
+
+        function switchTab(tabName) {
+            const tabs = ['dashboard', 'register', 'patients'];
+            tabs.forEach(t => {
+                const section = document.getElementById(`tab-${t}`);
+                if (section) section.classList.toggle('hidden', t !== tabName);
+            });
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                const isActive = btn.dataset.tab === tabName;
+                if (isActive) {
+                    btn.className = 'nav-btn flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-all text-left bg-teal-50 text-teal-700 border border-teal-100';
+                    btn.querySelector('i').classList.add('text-teal-600');
+                } else {
+                    btn.className = 'nav-btn flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-all text-left text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent';
+                    btn.querySelector('i').classList.remove('text-teal-600');
+                }
+            });
+
+            const titles = {
+                dashboard: ['หน้าหลัก / แดชบอร์ด', 'ภาพรวมสถิติผู้ป่วยและการรับบริการ คลินิกเวชกรรมพระอินทร์ราชา'],
+                register: ['ลงทะเบียนคนไข้ใหม่', 'บันทึกประวัติผู้ป่วยใหม่พร้อมออกเลขประจำตัวผู้ป่วย (HN) อัตโนมัติ'],
+                patients: ['รายชื่อผู้ป่วยทั้งหมด', 'ค้นหา กรองสิทธิการรักษา และจัดการประวัติการตรวจ OPD']
+            };
+            document.getElementById('page-title').textContent = titles[tabName][0];
+            document.getElementById('page-subtitle').textContent = titles[tabName][1];
+
+            if (window.innerWidth < 1024) {
+                document.getElementById('sidebar-nav').classList.add('hidden');
+                document.getElementById('sidebar-nav').classList.remove('flex');
+            }
+
+            if (tabName === 'dashboard') renderDashboard();
+            if (tabName === 'patients') renderPatientTable();
+            if (tabName === 'register' && !document.getElementById('edit-patient-id').value) {
+                document.getElementById('form-hn-display').textContent = generateNextHN();
+            }
+        }
+
+        // --- Render Dashboard ---
+        function renderDashboard() {
+            const today = getTodayISO();
+            const currentMonth = today.slice(0, 7);
+
+            document.getElementById('stat-total-patients').textContent = patients.length;
+
+            let todayVisitsCount = 0;
+            let appointmentsToday = [];
+            let allVisits = [];
+
+            patients.forEach(p => {
+                (p.visits || []).forEach(v => {
+                    if (v.datetime && v.datetime.startsWith(today)) {
+                        todayVisitsCount++;
+                    }
+                    if (v.nextAppointment && v.nextAppointment === today) {
+                        appointmentsToday.push({ patient: p, visit: v });
+                    }
+                    allVisits.push({ patient: p, visit: v });
+                });
+            });
+
+            const newMonthCount = patients.filter(p => p.registeredAt && p.registeredAt.startsWith(currentMonth)).length;
+            document.getElementById('stat-today-visits').textContent = todayVisitsCount;
+            document.getElementById('stat-new-month').textContent = newMonthCount;
+            document.getElementById('stat-appointments-today').textContent = appointmentsToday.length;
+
+            allVisits.sort((a, b) => new Date(b.visit.datetime) - new Date(a.visit.datetime));
+            const recentTbody = document.getElementById('recent-visits-tbody');
+            if (recentTbody) {
+                if (allVisits.length === 0) {
+                    recentTbody.innerHTML = `<tr><td colspan="5" class="px-6 py-8 text-center text-slate-400 text-sm">ยังไม่มีประวัติการเข้ารับบริการ</td></tr>`;
+                } else {
+                    recentTbody.innerHTML = allVisits.slice(0, 5).map(({ patient: p, visit: v }) => `
+                        <tr class="hover:bg-teal-50/30 transition-colors">
+                            <td class="px-6 py-3 font-heading font-semibold text-teal-700 whitespace-nowrap">${p.hn}</td>
+                            <td class="px-6 py-3 font-medium text-slate-800 whitespace-nowrap">${p.prefix}${p.fullName}</td>
+                            <td class="px-6 py-3 text-slate-600 max-w-xs truncate">${v.dx || v.cc || '-'}</td>
+                            <td class="px-6 py-3 text-slate-500 whitespace-nowrap">${formatThaiDate(v.datetime, true)}</td>
+                            <td class="px-6 py-3 text-right whitespace-nowrap">
+                                <button onclick="openPatientModal('${p.id}')" class="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 text-xs font-medium transition-colors">
+                                    ดูประวัติ
+                                </button>
+                            </td>
+                        </tr>
+                    `).join('');
+                }
+            }
+
+            const apptContainer = document.getElementById('appointments-today-list');
+            if (apptContainer) {
+                if (appointmentsToday.length === 0) {
+                    apptContainer.innerHTML = `<div class="py-8 text-center text-slate-400 text-sm"><i class="fa-regular fa-calendar-check text-2xl mb-1.5 block text-slate-300"></i>ไม่มีนัดหมายสำหรับวันนี้</div>`;
+                } else {
+                    apptContainer.innerHTML = appointmentsToday.map(({ patient: p, visit: v }) => `
+                        <div class="p-3 rounded-xl border border-amber-200 bg-amber-50/60 flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <p class="font-semibold text-slate-800 text-sm truncate">${p.prefix}${p.fullName}</p>
+                                <p class="text-xs text-slate-500 truncate">${p.hn} • ${v.dx || v.cc || 'ติดตามอาการ'}</p>
+                            </div>
+                            <button onclick="openPatientModal('${p.id}')" class="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-medium flex-shrink-0 transition-colors">
+                                เปิด OPD
+                            </button>
+                        </div>
+                    `).join('');
+                }
+            }
+        }
+
+        // --- Helper: Match patient against query (includes visits) ---
+        function patientMatchesQuery(p, query) {
+            if (!query) return true;
+            const q = query.toLowerCase();
+            const basicMatch =
+                (p.hn || '').toLowerCase().includes(q) ||
+                (p.fullName || '').toLowerCase().includes(q) ||
+                (`${p.prefix || ''}${p.fullName || ''}`).toLowerCase().includes(q) ||
+                (p.cid || '').toLowerCase().includes(q) ||
+                (p.phone || '').toLowerCase().includes(q);
+            if (basicMatch) return true;
+            return (p.visits || []).some(v =>
+                (v.cc || '').toLowerCase().includes(q) ||
+                (v.dx || '').toLowerCase().includes(q) ||
+                (v.tx || '').toLowerCase().includes(q)
+            );
+        }
+
+        // --- Global Search (Top Bar) ---
+        function handleGlobalSearch() {
+            const input = document.getElementById('global-search-input');
+            const clearBtn = document.getElementById('global-search-clear');
+            const resultsBox = document.getElementById('global-search-results');
+            const query = input.value.trim();
+
+            clearBtn.classList.toggle('hidden', !query);
+            if (!query) {
+                resultsBox.classList.add('hidden');
+                resultsBox.innerHTML = '';
+                return;
+            }
+
+            const matches = patients.filter(p => patientMatchesQuery(p, query)).slice(0, 8);
+            resultsBox.classList.remove('hidden');
+
+            if (matches.length === 0) {
+                resultsBox.innerHTML = `<div class="p-4 text-center text-xs text-slate-400">ไม่พบประวัติผู้ป่วยที่ตรงกับ "${query}"</div>`;
+                return;
+            }
+
+            resultsBox.innerHTML = matches.map(p => {
+                const latestVisit = (p.visits || []).length > 0
+                    ? [...p.visits].sort((a, b) => new Date(b.datetime) - new Date(a.datetime))[0]
+                    : null;
+                return `
+                    <button type="button" onclick="selectGlobalSearchResult('${p.id}')" class="w-full text-left px-4 py-3 hover:bg-teal-50 transition-colors flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-heading font-bold text-teal-700">${p.hn}</span>
+                                <span class="text-sm font-semibold text-slate-800 truncate">${p.prefix}${p.fullName}</span>
+                            </div>
+                            <div class="text-xs text-slate-500 truncate mt-0.5">
+                                ${p.phone || '-'} • ${latestVisit ? `ล่าสุด: ${latestVisit.dx || latestVisit.cc || '-'}` : 'ยังไม่มีประวัติตรวจ'}
+                            </div>
+                        </div>
+                        <span class="px-2 py-1 rounded-lg bg-teal-100 text-teal-700 text-[11px] font-medium flex-shrink-0">เปิดประวัติ</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function clearGlobalSearch() {
+            const input = document.getElementById('global-search-input');
+            input.value = '';
+            handleGlobalSearch();
+            input.focus();
+        }
+
+        function selectGlobalSearchResult(patientId) {
+            document.getElementById('global-search-results').classList.add('hidden');
+            openPatientModal(patientId);
+        }
+
+        document.addEventListener('click', (e) => {
+            const input = document.getElementById('global-search-input');
+            const resultsBox = document.getElementById('global-search-results');
+            if (input && resultsBox && !input.contains(e.target) && !resultsBox.contains(e.target)) {
+                resultsBox.classList.add('hidden');
+            }
+        });
+
+        // --- Render Patient Table ---
+        function clearPatientSearch() {
+            document.getElementById('search-input').value = '';
+            renderPatientTable();
+        }
+
+        function renderPatientTable() {
+            const query = document.getElementById('search-input').value.trim().toLowerCase();
+            const clearBtn = document.getElementById('search-clear-btn');
+            if (clearBtn) clearBtn.classList.toggle('hidden', !query);
+            const filterRight = document.getElementById('filter-right').value;
+
+            const filtered = patients.filter(p => {
+                const matchRight = !filterRight || p.right === filterRight;
+                const matchQuery = patientMatchesQuery(p, query);
+                return matchRight && matchQuery;
+            });
+
+            const tbody = document.getElementById('patient-table-tbody');
+            const emptyState = document.getElementById('patient-table-empty');
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            tbody.innerHTML = filtered.map(p => {
+                const hasAllergy = p.allergy && p.allergy.trim() !== '' && p.allergy.trim() !== 'ไม่มี';
+                const hasChronic = p.chronic && p.chronic.trim() !== '' && p.chronic.trim() !== 'ไม่มี';
+
+                return `
+                    <tr class="hover:bg-teal-50/30 transition-colors">
+                        <td class="px-5 py-3.5 font-heading font-semibold text-teal-700 whitespace-nowrap">${p.hn}</td>
+                        <td class="px-5 py-3.5">
+                            <div class="font-semibold text-slate-800">${p.prefix}${p.fullName}</div>
+                            <div class="text-xs text-slate-500">อายุ ${calculateAge(p.dob)} • ${p.gender} • กรุ๊ป ${p.bloodGroup}</div>
+                        </td>
+                        <td class="px-5 py-3.5 text-slate-600 whitespace-nowrap">${p.phone}</td>
+                        <td class="px-5 py-3.5 whitespace-nowrap">
+                            <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-100">${p.right}</span>
+                        </td>
+                        <td class="px-5 py-3.5">
+                            <div class="flex flex-col gap-1">
+                                ${hasAllergy ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-100 text-red-700 text-xs font-semibold w-fit"><i class="fa-solid fa-triangle-exclamation text-[10px]"></i>แพ้ยา: ${p.allergy}</span>` : ''}
+                                ${hasChronic ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-orange-100 text-orange-800 text-xs font-medium w-fit">โรคประจำตัว: ${p.chronic}</span>` : ''}
+                                ${(!hasAllergy && !hasChronic) ? `<span class="text-xs text-slate-400">ไม่มีประวัติ</span>` : ''}
+                            </div>
+                        </td>
+                        <td class="px-5 py-3.5 text-center font-medium text-slate-700">${(p.visits || []).length}</td>
+                        <td class="px-5 py-3.5 text-right whitespace-nowrap">
+                            <div class="inline-flex items-center gap-1.5">
+                                <button onclick="openPatientModal('${p.id}')" title="ดูประวัติ/บันทึกการรักษา OPD" class="px-2.5 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-medium transition-colors inline-flex items-center gap-1">
+                                    <i class="fa-solid fa-notes-medical"></i>
+                                    <span>ประวัติ/รักษา</span>
+                                </button>
+                                <button onclick="editPatient('${p.id}')" title="แก้ไขข้อมูลผู้ป่วย" class="px-2.5 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 border border-amber-200 text-xs font-medium transition-colors inline-flex items-center gap-1">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                    <span>แก้ไข</span>
+                                </button>
+                                <button onclick="promptDeletePatient('${p.id}')" title="ลบข้อมูลผู้ป่วยและประวัติ OPD" class="px-2.5 py-1.5 rounded-lg bg-red-100 hover:bg-red-200 text-red-700 border border-red-200 text-xs font-medium transition-colors inline-flex items-center gap-1">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                    <span>ลบ</span>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // --- Register / Edit Patient ---
+        function resetPatientForm() {
+            document.getElementById('patient-form').reset();
+            document.getElementById('edit-patient-id').value = '';
+            document.getElementById('p-age-display').value = '';
+            document.getElementById('form-header-title').textContent = 'แบบฟอร์มลงทะเบียนผู้ป่วยใหม่';
+            document.getElementById('form-submit-btn').innerHTML = `<i class="fa-solid fa-floppy-disk"></i><span>บันทึกทะเบียนผู้ป่วย</span>`;
+            document.getElementById('form-hn-display').textContent = generateNextHN();
+        }
+
+        function handlePatientSubmit(e) {
+            e.preventDefault();
+            const editId = document.getElementById('edit-patient-id').value;
+
+            const patientData = {
+                prefix: document.getElementById('p-prefix').value,
+                fullName: document.getElementById('p-fullname').value.trim(),
+                cid: document.getElementById('p-cid').value.trim(),
+                dob: document.getElementById('p-dob').value,
+                gender: document.getElementById('p-gender').value,
+                bloodGroup: document.getElementById('p-blood').value,
+                phone: document.getElementById('p-phone').value.trim(),
+                right: document.getElementById('p-right').value,
+                emergency: document.getElementById('p-emergency').value.trim(),
+                address: document.getElementById('p-address').value.trim(),
+                allergy: document.getElementById('p-allergy').value.trim(),
+                chronic: document.getElementById('p-chronic').value.trim(),
+            };
+
+            if (editId) {
+                const idx = patients.findIndex(p => p.id === editId);
+                if (idx !== -1) {
+                    patients[idx] = { ...patients[idx], ...patientData };
+                    savePatients();
+                    showToast(`แก้ไขข้อมูล ${patientData.prefix}${patientData.fullName} สำเร็จ`);
+                }
+            } else {
+                const newPatient = {
+                    id: 'p_' + Date.now(),
+                    hn: generateNextHN(),
+                    ...patientData,
+                    registeredAt: new Date().toISOString(),
+                    visits: []
+                };
+                patients.unshift(newPatient);
+                savePatients();
+                showToast(`ลงทะเบียน ${newPatient.hn} (${newPatient.prefix}${newPatient.fullName}) เรียบร้อยแล้ว`);
+            }
+
+            resetPatientForm();
+            switchTab('patients');
+        }
+
+        function editPatient(id) {
+            const p = patients.find(item => item.id === id);
+            if (!p) return;
+
+            switchTab('register');
+            document.getElementById('edit-patient-id').value = p.id;
+            document.getElementById('form-hn-display').textContent = p.hn;
+            document.getElementById('form-header-title').textContent = `แก้ไขข้อมูลผู้ป่วย (${p.hn})`;
+            document.getElementById('form-submit-btn').innerHTML = `<i class="fa-solid fa-check"></i><span>บันทึกการแก้ไข</span>`;
+
+            document.getElementById('p-prefix').value = p.prefix;
+            document.getElementById('p-fullname').value = p.fullName;
+            document.getElementById('p-cid').value = p.cid;
+            document.getElementById('p-dob').value = p.dob;
+            calculateAgeDisplay();
+            document.getElementById('p-gender').value = p.gender;
+            document.getElementById('p-blood').value = p.bloodGroup;
+            document.getElementById('p-phone').value = p.phone;
+            document.getElementById('p-right').value = p.right;
+            document.getElementById('p-emergency').value = p.emergency || '';
+            document.getElementById('p-address').value = p.address || '';
+            document.getElementById('p-allergy').value = p.allergy || '';
+            document.getElementById('p-chronic').value = p.chronic || '';
+        }
+
+        // --- Delete Patient ---
+        function promptDeletePatient(id) {
+            const p = patients.find(item => item.id === id);
+            if (!p) return;
+            document.getElementById('delete-modal-text').textContent = `ต้องการลบข้อมูลของ ${p.prefix}${p.fullName} (${p.hn}) และประวัติการรักษาทั้งหมดใช่หรือไม่?`;
+            const confirmBtn = document.getElementById('confirm-delete-btn');
+            confirmBtn.onclick = () => {
+                patients = patients.filter(item => item.id !== id);
+                savePatients();
+                closeDeleteModal();
+                renderPatientTable();
+                renderDashboard();
+                showToast('ลบข้อมูลผู้ป่วยเรียบร้อยแล้ว', 'info');
+            };
+            document.getElementById('delete-modal').classList.remove('hidden');
+        }
+
+        function closeDeleteModal() {
+            document.getElementById('delete-modal').classList.add('hidden');
+        }
+
+        // --- Daily Visits Modal ---
+        function openDailyVisitsModal(dateStr = null) {
+            const dateInput = document.getElementById('daily-visits-date');
+            dateInput.value = dateStr || getTodayISO();
+            renderDailyVisitsModal();
+            document.getElementById('daily-visits-modal').classList.remove('hidden');
+        }
+
+        function closeDailyVisitsModal() {
+            document.getElementById('daily-visits-modal').classList.add('hidden');
+        }
+
+        function setDailyVisitsToday() {
+            document.getElementById('daily-visits-date').value = getTodayISO();
+            renderDailyVisitsModal();
+        }
+
+        function renderDailyVisitsModal() {
+            const selectedDate = document.getElementById('daily-visits-date').value || getTodayISO();
+            const isToday = selectedDate === getTodayISO();
+            document.getElementById('daily-visits-subtitle').textContent =
+                `ข้อมูลการรับบริการวันที่ ${formatThaiDate(selectedDate)}${isToday ? ' (วันนี้)' : ''}`;
+
+            let visitsOnDate = [];
+            patients.forEach(p => {
+                (p.visits || []).forEach(v => {
+                    if (v.datetime && v.datetime.startsWith(selectedDate)) {
+                        visitsOnDate.push({ patient: p, visit: v });
+                    }
+                });
+            });
+
+            visitsOnDate.sort((a, b) => new Date(b.visit.datetime) - new Date(a.visit.datetime));
+            document.getElementById('daily-visits-count').textContent = visitsOnDate.length;
+
+            const tbody = document.getElementById('daily-visits-tbody');
+            const emptyState = document.getElementById('daily-visits-empty');
+
+            if (visitsOnDate.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            tbody.innerHTML = visitsOnDate.map(({ patient: p, visit: v }) => {
+                const timePart = (v.datetime && v.datetime.includes('T')) ? v.datetime.split('T')[1].slice(0, 5) + ' น.' : '-';
+                return `
+                    <tr class="hover:bg-teal-50/40 transition-colors">
+                        <td class="px-4 py-3 text-slate-600 whitespace-nowrap font-medium">${timePart}</td>
+                        <td class="px-4 py-3 font-heading font-semibold text-teal-700 whitespace-nowrap">${p.hn}</td>
+                        <td class="px-4 py-3 font-medium text-slate-800 whitespace-nowrap">${p.prefix}${p.fullName}</td>
+                        <td class="px-4 py-3 text-slate-600 max-w-xs truncate">${v.dx || v.cc || '-'}</td>
+                        <td class="px-4 py-3 text-right whitespace-nowrap text-emerald-700 font-medium">
+                            ${v.cost !== '' && v.cost !== undefined ? `${Number(v.cost).toLocaleString()} บาท` : '-'}
+                        </td>
+                        <td class="px-4 py-3 text-right whitespace-nowrap">
+                            <button onclick="closeDailyVisitsModal(); openPatientModal('${p.id}')" class="px-2.5 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-medium transition-colors">
+                                ดูประวัติ OPD
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // --- Patient Modal & Visit History ---
+        function openPatientModal(id) {
+            const p = patients.find(item => item.id === id);
+            if (!p) return;
+            activeModalPatientId = id;
+
+            document.getElementById('modal-p-name').textContent = `${p.prefix}${p.fullName}`;
+            document.getElementById('modal-p-hn').textContent = p.hn;
+            document.getElementById('modal-p-meta').textContent = `อายุ ${calculateAge(p.dob)} • เพศ${p.gender} • วันเกิด ${formatThaiDate(p.dob)}`;
+            document.getElementById('modal-p-cid').textContent = p.cid;
+            document.getElementById('modal-p-phone').textContent = p.phone;
+            document.getElementById('modal-p-right').textContent = p.right;
+            document.getElementById('modal-p-blood').textContent = p.bloodGroup;
+            document.getElementById('modal-p-address').textContent = p.address || '-';
+            document.getElementById('modal-p-emergency').textContent = p.emergency || '-';
+
+            const hasAllergy = p.allergy && p.allergy.trim() !== '' && p.allergy.trim() !== 'ไม่มี';
+            const hasChronic = p.chronic && p.chronic.trim() !== '' && p.chronic.trim() !== 'ไม่มี';
+            const banner = document.getElementById('modal-alert-banner');
+            const allergyEl = document.getElementById('modal-alert-allergy');
+            const chronicEl = document.getElementById('modal-alert-chronic');
+
+            if (hasAllergy || hasChronic) {
+                banner.classList.remove('hidden');
+                if (hasAllergy) {
+                    allergyEl.textContent = `⚠️ ประวัติการแพ้ยา: ${p.allergy}`;
+                    allergyEl.classList.remove('hidden');
+                } else {
+                    allergyEl.classList.add('hidden');
+                }
+                if (hasChronic) {
+                    chronicEl.textContent = `🩺 โรคประจำตัว: ${p.chronic}`;
+                    chronicEl.classList.remove('hidden');
+                } else {
+                    chronicEl.classList.add('hidden');
+                }
+            } else {
+                banner.classList.add('hidden');
+            }
+
+            resetVisitForm();
+
+            const vSearch = document.getElementById('modal-visit-search');
+            const vClear = document.getElementById('modal-visit-search-clear');
+            if (vSearch) vSearch.value = '';
+            if (vClear) vClear.classList.add('hidden');
+
+            renderModalVisits(p);
+            document.getElementById('patient-modal').classList.remove('hidden');
+        }
+
+        function closePatientModal() {
+            resetVisitForm();
+            document.getElementById('patient-modal').classList.add('hidden');
+            activeModalPatientId = null;
+        }
+
+        function filterModalVisits() {
+            if (!activeModalPatientId) return;
+            const p = patients.find(item => item.id === activeModalPatientId);
+            if (!p) return;
+            const vSearch = document.getElementById('modal-visit-search');
+            const vClear = document.getElementById('modal-visit-search-clear');
+            if (vClear && vSearch) vClear.classList.toggle('hidden', !vSearch.value.trim());
+            renderModalVisits(p);
+        }
+
+        function clearModalVisitSearch() {
+            const vSearch = document.getElementById('modal-visit-search');
+            if (vSearch) {
+                vSearch.value = '';
+                vSearch.focus();
+            }
+            filterModalVisits();
+        }
+
+        function renderModalVisits(patient) {
+            const container = document.getElementById('modal-visits-container');
+            const allVisits = [...(patient.visits || [])].sort((a, b) => new Date(b.datetime) - new Date(a.datetime));
+            const searchEl = document.getElementById('modal-visit-search');
+            const q = searchEl ? searchEl.value.trim().toLowerCase() : '';
+
+            const visits = !q ? allVisits : allVisits.filter(v =>
+                (v.cc || '').toLowerCase().includes(q) ||
+                (v.dx || '').toLowerCase().includes(q) ||
+                (v.tx || '').toLowerCase().includes(q) ||
+                formatThaiDate(v.datetime, true).toLowerCase().includes(q) ||
+                (v.datetime || '').toLowerCase().includes(q)
+            );
+
+            document.getElementById('modal-visit-count').textContent = visits.length;
+
+            if (visits.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-xl border border-dashed border-slate-300 p-8 text-center text-slate-400">
+                        <i class="fa-solid fa-file-medical text-3xl mb-2 text-slate-300"></i>
+                        <p class="text-sm">${q ? `ไม่พบประวัติการรักษาที่ตรงกับ "${q}"` : 'ยังไม่มีประวัติการตรวจรักษา'}</p>
+                    </div>`;
+                return;
+            }
+
+            container.innerHTML = visits.map(v => `
+                <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs space-y-2.5 hover:border-teal-200 transition-colors">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                        <span class="font-heading font-semibold text-teal-700 text-sm">
+                            <i class="fa-regular fa-calendar mr-1.5"></i>${formatThaiDate(v.datetime, true)}
+                        </span>
+                        <div class="flex items-center flex-wrap gap-1.5">
+                            ${v.cost !== '' && v.cost !== undefined ? `<span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-100">${Number(v.cost).toLocaleString()} บาท</span>` : ''}
+                            <button type="button" onclick="editVisit('${v.id}')" title="แก้ไขบันทึกการตรวจครั้งนี้" class="px-2 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-medium inline-flex items-center gap-1 transition-colors">
+                                <i class="fa-solid fa-pen-to-square text-[11px]"></i>
+                                <span>แก้ไข</span>
+                            </button>
+                            <button type="button" onclick="promptDeleteVisit('${v.id}')" title="ลบบันทึกการตรวจครั้งนี้" class="px-2 py-1 rounded-lg bg-red-100 hover:bg-red-200 text-red-700 text-xs font-medium inline-flex items-center gap-1 transition-colors">
+                                <i class="fa-solid fa-trash-can text-[11px]"></i>
+                                <span>ลบ</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap gap-1.5 text-[11px]">
+                        ${v.bp ? `<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700">BP: <b>${v.bp}</b></span>` : ''}
+                        ${v.pr ? `<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700">PR: <b>${v.pr}</b> bpm</span>` : ''}
+                        ${v.temp ? `<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700">Temp: <b>${v.temp}</b> °C</span>` : ''}
+                        ${v.weight ? `<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700">นน.: <b>${v.weight}</b> kg</span>` : ''}
+                        ${v.height ? `<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700">สส.: <b>${v.height}</b> cm</span>` : ''}
+                    </div>
+
+                    <div class="text-sm space-y-1.5">
+                        <p><span class="font-semibold text-slate-600">อาการสำคัญ (CC):</span> <span class="text-slate-800">${v.cc || '-'}</span></p>
+                        <p><span class="font-semibold text-blue-700">วินิจฉัย (Dx):</span> <span class="font-medium text-slate-900">${v.dx || '-'}</span></p>
+                        <p><span class="font-semibold text-slate-600">การรักษา/ยา (Tx):</span> <span class="text-slate-800">${v.tx || '-'}</span></p>
+                        ${v.nextAppointment ? `<p class="text-xs font-medium text-amber-700 bg-amber-50 px-2.5 py-1 rounded-lg inline-block mt-1"><i class="fa-regular fa-bell mr-1"></i>นัดครั้งถัดไป: ${formatThaiDate(v.nextAppointment)}</p>` : ''}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function resetVisitForm() {
+            const form = document.getElementById('visit-form');
+            if (!form) return;
+            form.reset();
+            document.getElementById('edit-visit-id').value = '';
+            document.getElementById('v-datetime').value = getNowDateTimeLocal();
+
+            const header = document.getElementById('visit-form-header');
+            header.className = 'px-4 py-3 bg-teal-50 border-b border-teal-100 flex items-center justify-between gap-2 transition-colors';
+            document.getElementById('visit-form-icon').className = 'fa-solid fa-notes-medical text-teal-600';
+            document.getElementById('visit-form-title').className = 'font-heading font-semibold text-sm text-teal-800';
+            document.getElementById('visit-form-title').textContent = 'เพิ่มบันทึกการตรวจรักษา (OPD)';
+
+            document.getElementById('cancel-edit-visit-btn').classList.add('hidden');
+            document.getElementById('cancel-edit-visit-btn-bottom').classList.add('hidden');
+
+            const submitBtn = document.getElementById('visit-submit-btn');
+            submitBtn.className = 'flex-1 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-medium text-sm shadow-sm flex items-center justify-center gap-2 transition-all active:scale-95';
+            submitBtn.innerHTML = `<i class="fa-solid fa-plus-circle"></i><span>บันทึกการตรวจรักษา</span>`;
+        }
+
+        function editVisit(visitId) {
+            if (!activeModalPatientId) return;
+            const p = patients.find(item => item.id === activeModalPatientId);
+            if (!p) return;
+            const v = (p.visits || []).find(item => item.id === visitId);
+            if (!v) return;
+
+            document.getElementById('edit-visit-id').value = v.id;
+            document.getElementById('v-datetime').value = v.datetime ? v.datetime.slice(0, 16) : getNowDateTimeLocal();
+            document.getElementById('v-cc').value = v.cc || '';
+            document.getElementById('v-bp').value = v.bp || '';
+            document.getElementById('v-pr').value = v.pr || '';
+            document.getElementById('v-temp').value = v.temp || '';
+            document.getElementById('v-weight').value = v.weight || '';
+            document.getElementById('v-height').value = v.height || '';
+            document.getElementById('v-dx').value = v.dx || '';
+            document.getElementById('v-tx').value = v.tx || '';
+            document.getElementById('v-cost').value = v.cost !== undefined ? v.cost : '';
+            document.getElementById('v-next').value = v.nextAppointment || '';
+
+            const header = document.getElementById('visit-form-header');
+            header.className = 'px-4 py-3 bg-amber-50 border-b border-amber-200 flex items-center justify-between gap-2 transition-colors';
+            document.getElementById('visit-form-icon').className = 'fa-solid fa-pen-to-square text-amber-600';
+            document.getElementById('visit-form-title').className = 'font-heading font-semibold text-sm text-amber-800';
+            document.getElementById('visit-form-title').textContent = 'แก้ไขบันทึกการตรวจรักษา (OPD)';
+
+            document.getElementById('cancel-edit-visit-btn').classList.remove('hidden');
+            document.getElementById('cancel-edit-visit-btn-bottom').classList.remove('hidden');
+
+            const submitBtn = document.getElementById('visit-submit-btn');
+            submitBtn.className = 'flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-medium text-sm shadow-sm flex items-center justify-center gap-2 transition-all active:scale-95';
+            submitBtn.innerHTML = `<i class="fa-solid fa-check"></i><span>บันทึกการแก้ไขประวัติ</span>`;
+
+            document.getElementById('visit-form').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            showToast('ดึงข้อมูลการตรวจขึ้นมาในฟอร์มแล้ว', 'info');
+        }
+
+        function promptDeleteVisit(visitId) {
+            if (!activeModalPatientId) return;
+            const p = patients.find(item => item.id === activeModalPatientId);
+            if (!p) return;
+            const v = (p.visits || []).find(item => item.id === visitId);
+            if (!v) return;
+
+            document.getElementById('delete-modal-text').textContent = `ต้องการลบประวัติ OPD วันที่ ${formatThaiDate(v.datetime, true)} (อาการ: ${v.cc || '-'}) ใช่หรือไม่?`;
+            const confirmBtn = document.getElementById('confirm-delete-btn');
+            confirmBtn.onclick = () => {
+                p.visits = (p.visits || []).filter(item => item.id !== visitId);
+                savePatients();
+                if (document.getElementById('edit-visit-id').value === visitId) {
+                    resetVisitForm();
+                }
+                closeDeleteModal();
+                renderModalVisits(p);
+                renderDashboard();
+                renderPatientTable();
+                showToast('ลบประวัติการตรวจรักษาเรียบร้อยแล้ว', 'info');
+            };
+            document.getElementById('delete-modal').classList.remove('hidden');
+        }
+
+        function handleAddVisit(e) {
+            e.preventDefault();
+            if (!activeModalPatientId) return;
+            const p = patients.find(item => item.id === activeModalPatientId);
+            if (!p) return;
+
+            const editVisitId = document.getElementById('edit-visit-id').value;
+            const visitData = {
+                datetime: document.getElementById('v-datetime').value || getNowDateTimeLocal(),
+                cc: document.getElementById('v-cc').value.trim(),
+                bp: document.getElementById('v-bp').value.trim(),
+                pr: document.getElementById('v-pr').value.trim(),
+                temp: document.getElementById('v-temp').value.trim(),
+                weight: document.getElementById('v-weight').value.trim(),
+                height: document.getElementById('v-height').value.trim(),
+                dx: document.getElementById('v-dx').value.trim(),
+                tx: document.getElementById('v-tx').value.trim(),
+                cost: document.getElementById('v-cost').value,
+                nextAppointment: document.getElementById('v-next').value
+            };
+
+            if (!p.visits) p.visits = [];
+
+            if (editVisitId) {
+                const vIdx = p.visits.findIndex(item => item.id === editVisitId);
+                if (vIdx !== -1) {
+                    p.visits[vIdx] = { ...p.visits[vIdx], ...visitData };
+                    savePatients();
+                    showToast('บันทึกการแก้ไขประวัติการตรวจเรียบร้อยแล้ว');
+                }
+            } else {
+                p.visits.unshift({ id: 'v_' + Date.now(), ...visitData });
+                savePatients();
+                showToast('บันทึกการตรวจรักษา OPD เรียบร้อยแล้ว');
+            }
+
+            resetVisitForm();
+            renderModalVisits(p);
+            renderDashboard();
+            renderPatientTable();
+        }
+
+        // --- Print OPD Card / Summary ---
+        function printOPDCard() {
+            const p = patients.find(item => item.id === activeModalPatientId);
+            if (!p) return;
+
+            const latestVisit = (p.visits || []).length > 0
+                ? [...p.visits].sort((a, b) => new Date(b.datetime) - new Date(a.datetime))[0]
+                : null;
+
+            const printArea = document.getElementById('print-area');
+            printArea.innerHTML = `
+                <div style="font-family: 'Sarabun', sans-serif; color: #0f172a; max-width: 700px; margin: 0 auto; border: 2px solid #0d9488; border-radius: 12px; padding: 24px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #e2e8f0; padding-bottom: 12px; margin-bottom: 16px;">
+                        <div>
+                            <h1 style="font-size: 20px; font-weight: bold; color: #0f766e; margin: 0;">คลินิกเวชกรรมพระอินทร์ราชา</h1>
+                            <p style="font-size: 12px; color: #64748b; margin: 2px 0 0 0;">บัตรประจำตัวผู้ป่วย (OPD Card) / ใบสรุปการรักษา</p>
+                        </div>
+                        <div style="text-align: right;">
+                            <div style="font-size: 11px; color: #64748b;">เลขประจำตัวผู้ป่วย (HN)</div>
+                            <div style="font-size: 22px; font-weight: bold; color: #0d9488;">${p.hn}</div>
+                        </div>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 14px; margin-bottom: 16px;">
+                        <div><strong>ชื่อ-นามสกุล:</strong> ${p.prefix}${p.fullName}</div>
+                        <div><strong>อายุ / เพศ:</strong> ${calculateAge(p.dob)} / ${p.gender}</div>
+                        <div><strong>เลขบัตรประชาชน:</strong> ${p.cid}</div>
+                        <div><strong>กรุ๊ปเลือด:</strong> ${p.bloodGroup}</div>
+                        <div><strong>เบอร์โทรศัพท์:</strong> ${p.phone}</div>
+                        <div><strong>สิทธิการรักษา:</strong> ${p.right}</div>
+                    </div>
+
+                    ${(p.allergy || p.chronic) ? `
+                        <div style="background: #fef2f2; border: 1px solid #f87171; border-radius: 8px; padding: 10px; margin-bottom: 16px; color: #991b1b; font-size: 13px;">
+                            ${p.allergy ? `<div><strong>แพ้ยา:</strong> ${p.allergy}</div>` : ''}
+                            ${p.chronic ? `<div><strong>โรคประจำตัว:</strong> ${p.chronic}</div>` : ''}
+                        </div>
+                    ` : ''}
+
+                    ${latestVisit ? `
+                        <div style="border-top: 1px dashed #cbd5e1; padding-top: 12px; font-size: 13px;">
+                            <h3 style="font-size: 15px; font-weight: bold; margin: 0 0 8px 0; color: #0f766e;">การตรวจรักษาล่าสุด (${formatThaiDate(latestVisit.datetime, true)})</h3>
+                            <p style="margin: 4px 0;"><strong>อาการสำคัญ:</strong> ${latestVisit.cc}</p>
+                            <p style="margin: 4px 0;"><strong>สัญญาณชีพ:</strong> BP ${latestVisit.bp || '-'} | PR ${latestVisit.pr || '-'} | Temp ${latestVisit.temp || '-'} °C | นน. ${latestVisit.weight || '-'} kg</p>
+                            <p style="margin: 4px 0;"><strong>การวินิจฉัย:</strong> ${latestVisit.dx}</p>
+                            <p style="margin: 4px 0;"><strong>การรักษา/ยา:</strong> ${latestVisit.tx}</p>
+                            ${latestVisit.nextAppointment ? `<p style="margin: 6px 0 0 0;"><strong>วันนัดครั้งถัดไป:</strong> ${formatThaiDate(latestVisit.nextAppointment)}</p>` : ''}
+                        </div>
+                    ` : ''}
+
+                    <div style="margin-top: 24px; font-size: 11px; color: #94a3b8; text-align: center;">
+                        พิมพ์เมื่อ ${formatThaiDate(new Date().toISOString(), true)} • ระบบทะเบียนคนไข้ คลินิกเวชกรรมพระอินทร์ราชา
+                    </div>
+                </div>
+            `;
+            window.print();
+        }
+
+        // --- Export CSV (UTF-8 BOM for Thai Excel) ---
+        function exportToCSV() {
+            const headers = ['HN', 'คำนำหน้า', 'ชื่อ-นามสกุล', 'เลขบัตรประชาชน', 'วันเกิด', 'อายุ', 'เพศ', 'กรุ๊ปเลือด', 'เบอร์โทรศัพท์', 'สิทธิการรักษา', 'ประวัติแพ้ยา', 'โรคประจำตัว', 'ผู้ติดต่อฉุกเฉิน', 'ที่อยู่', 'จำนวนครั้งที่มาตรวจ'];
+            const escapeCSV = (val) => `"${String(val || '').replace(/"/g, '""')}"`;
+
+            const rows = patients.map(p => [
+                p.hn,
+                p.prefix,
+                p.fullName,
+                `'${p.cid}`,
+                p.dob,
+                calculateAge(p.dob),
+                p.gender,
+                p.bloodGroup,
+                `'${p.phone}`,
+                p.right,
+                p.allergy || 'ไม่มี',
+                p.chronic || 'ไม่มี',
+                p.emergency || '-',
+                p.address || '-',
+                (p.visits || []).length
+            ].map(escapeCSV).join(','));
+
+            const csvContent = '\uFEFF' + [headers.map(escapeCSV).join(','), ...rows].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `ทะเบียนคนไข้_คลินิกพระอินทร์ราชา_${getTodayISO()}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast('ส่งออกไฟล์ CSV (รองรับ Excel ภาษาไทย) สำเร็จ');
+        }
+
+        // --- Export JSON ---
+        function exportToJSON() {
+            try {
+                const jsonContent = JSON.stringify(patients, null, 2);
+                const blob = new Blob([jsonContent], { type: 'application/json;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `clinic_backup_${getTodayISO()}.json`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+                showToast('สำรองข้อมูลไฟล์ JSON สำเร็จ');
+            } catch (err) {
+                showToast('เกิดข้อผิดพลาดในการสำรองข้อมูล', 'error');
+            }
+        }
+
+        // --- Import JSON ---
+        function importFromJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const importedData = JSON.parse(e.target.result);
+                    if (!Array.isArray(importedData)) {
+                        showToast('รูปแบบไฟล์ JSON ไม่ถูกต้อง', 'error');
+                        return;
+                    }
+                    patients = importedData;
+                    savePatients();
+                    renderDashboard();
+                    renderPatientTable();
+                    document.getElementById('form-hn-display').textContent = generateNextHN();
+                    showToast(`นำเข้าข้อมูลสำเร็จ (${patients.length} ราย)`);
+                } catch (err) {
+                    showToast('ไม่สามารถอ่านไฟล์ JSON ได้', 'error');
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // --- Initialization ---
+        window.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('current-date-display').textContent = `วันนี้: ${formatThaiDate(new Date().toISOString())}`;
+            loadPatients();
+            renderDashboard();
+            renderPatientTable();
+            document.getElementById('form-hn-display').textContent = generateNextHN();
+            syncFromGoogleSheets(false);
+        });
+    </script>
+</body>
+</html>
