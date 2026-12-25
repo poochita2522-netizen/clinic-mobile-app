@@ -845,8 +845,11 @@
         }
 
         function calculateAgeDisplay() {
-            const dobVal = document.getElementById('p-dob').value;
-            document.getElementById('p-age-display').value = calculateAge(dobVal);
+            const dobInput = document.getElementById('p-dob');
+            const ageInput = document.getElementById('p-age-display');
+            if (!dobInput || !ageInput) return;
+            const dobVal = dobInput.value;
+            ageInput.value = dobVal ? calculateAge(dobVal) : '';
         }
 
         function generateNextHN() {
